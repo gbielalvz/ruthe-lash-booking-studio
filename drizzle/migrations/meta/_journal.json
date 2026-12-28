@@ -15,6 +15,13 @@
       "when": 1798426225165,
       "tag": "0001_configuracoes_leitura_restrita",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798426711642,
+      "tag": "0002_convites_admin",
+      "breakpoints": true
     }
   ]
 }

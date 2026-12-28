@@ -189,6 +189,34 @@ export type Database = {
         }
         Relationships: []
       }
+      convites_admin: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          usado_em: string | null
+          usado_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          usado_em?: string | null
+          usado_por?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          usado_em?: string | null
+          usado_por?: string | null
+        }
+        Relationships: []
+      }
       fichas_anamnese: {
         Row: {
           assinado_em: string

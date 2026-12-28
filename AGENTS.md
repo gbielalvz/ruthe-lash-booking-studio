@@ -38,3 +38,4 @@ use the editor.
 - Public catalogue data is read through `getCatalogo` (server function); private data through the browser Cloud client with `enabled: !!session`. Why: SSR for the public pages, RLS for the rest.
 - Admin-uploaded photos go to the private `catalogo` bucket and are served by `/api/public/foto/*`. Why: public buckets are blocked in this workspace.
 - Roles live in `user_roles`, never on `profiles`. Why: prevents privilege escalation.
+- Admin access for a person without an account is granted through `convites_admin` (lower-case email, single use), applied in the sign-in hook in `src/integrations/auth/auth.server.ts`. Why: the database token carries no email, and a used invite must not restore a revoked role.
