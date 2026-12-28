@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Scheduling and deposit rules live in Postgres functions (`criar_agendamento`, `cancelar_agendamento`, `horarios_ocupados`, `expirar_pendentes`) plus an exclusion constraint; `src/lib/agenda.ts` only mirrors them for the UI. Why: the database is the single source of truth against double booking.
+- Clients never write `agendamentos` directly; they go through the RPCs. Admin edits use RLS (`has_role(..., 'admin')`). Why: prices, deposit and credit must not be client-controlled.
+- Unpaid bookings expire lazily: `expirar_pendentes()` runs before listings and bookings, and availability ignores expired rows. Why: no scheduled job needed.
+- All times are America/Sao_Paulo (fixed UTC-03:00). Why: the studio operates in one timezone.
+- Public catalogue data is read through `getCatalogo` (server function); private data through the browser Cloud client with `enabled: !!session`. Why: SSR for the public pages, RLS for the rest.
+- Admin-uploaded photos go to the private `catalogo` bucket and are served by `/api/public/foto/*`. Why: public buckets are blocked in this workspace.
+- Roles live in `user_roles`, never on `profiles`. Why: prevents privilege escalation.
