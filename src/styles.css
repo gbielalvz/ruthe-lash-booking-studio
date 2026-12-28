@@ -1,3 +1,6 @@
+/* Hallmark · v2.0.0 · redesign: full · theme: brand (Arquivo Mestre v2.0) · genre: editorial · job: book · hero: Settled (/) · nav: edge-aligned · footer: mast · signature: the price menu, every service with its two prices and a way to book · copy: verbatim */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, checked with stand-in images only; the real service photos live on the published host */
+/* Hallmark · waive 65 · Arquivo Mestre v2.0 section 6 · cream, white cards, Cormorant and champagne gold are the studio's own brand */
 /*
  * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
  * - Keep every @import in this top block, above @theme and the rest of the file. Install an
@@ -101,7 +104,7 @@
   --destructive-foreground: oklch(0.985 0.005 80);
   --border: oklch(0.885 0.03 76);
   --input: oklch(0.885 0.03 76);
-  --ring: oklch(0.72 0.08 70);
+  --ring: oklch(0.52 0.08 65);
   --gold: oklch(0.72 0.08 70);
   --gold-deep: oklch(0.52 0.08 65);
   --gold-soft: oklch(0.9 0.045 80);
@@ -147,6 +150,8 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    /* Sem isto a Cormorant usa algarismos antigos, em que o 1 parece um I. */
+    font-variant-numeric: lining-nums;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -154,10 +159,27 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: 0.01em;
+    letter-spacing: 0;
+    min-width: 0;
+    overflow-wrap: break-word;
+    text-wrap: balance;
   }
 
-  html {
-    scroll-behavior: smooth;
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 }

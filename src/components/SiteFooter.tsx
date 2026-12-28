@@ -1,47 +1,57 @@
 import { Link } from "@tanstack/react-router";
-import { Instagram, MapPin, MessageCircle } from "lucide-react";
 
 import { linkWhatsApp, STUDIO } from "@/lib/studio";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-primary text-primary-foreground">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3">
-        <div>
-          <p className="font-display text-2xl tracking-[0.14em]">RUTHE CRISTINA</p>
-          <p className="mt-1 text-[11px] tracking-[0.42em] text-gold">LASH DESIGN</p>
-          <p className="mt-4 max-w-xs text-sm text-primary-foreground/75">{STUDIO.slogan}</p>
+    <footer className="bg-primary text-primary-foreground">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <p className="font-display text-5xl leading-none sm:text-6xl">Ruthe Cristina</p>
+        <p className="mt-2 text-gold">Lash Design</p>
+        <div className="mt-10 grid gap-8 border-t border-primary-foreground/20 pt-8 text-sm leading-relaxed text-primary-foreground/85 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <address className="not-italic">
+            {STUDIO.endereco}
+            <br />
+            {STUDIO.bairro}
+          </address>
+          <ul className="space-y-2">
+            <li>
+              <a
+                href={linkWhatsApp()}
+                target="_blank"
+                rel="noreferrer"
+                className="underline-offset-4 hover:underline"
+              >
+                WhatsApp {STUDIO.whatsappExibicao}
+              </a>
+            </li>
+            <li>
+              <a
+                href={STUDIO.instagramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="underline-offset-4 hover:underline"
+              >
+                Instagram @{STUDIO.instagram}
+              </a>
+            </li>
+          </ul>
+          <ul className="space-y-2">
+            <li>
+              <Link to="/agendar" className="underline-offset-4 hover:underline">
+                Agendar horário
+              </Link>
+            </li>
+            <li>
+              <Link to="/privacidade" className="underline-offset-4 hover:underline">
+                Privacidade e LGPD
+              </Link>
+            </li>
+          </ul>
         </div>
-        <div className="space-y-3 text-sm text-primary-foreground/85">
-          <p className="flex gap-2">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
-            <span>
-              {STUDIO.endereco}
-              <br />
-              {STUDIO.bairro}
-            </span>
-          </p>
-          <p className="pl-6">{STUDIO.horario}</p>
-        </div>
-        <div className="space-y-3 text-sm">
-          <a
-            href={STUDIO.instagramUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-2 hover:text-gold"
-          >
-            <Instagram className="h-4 w-4 text-gold" /> @{STUDIO.instagram}
-          </a>
-          <a href={linkWhatsApp()} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:text-gold">
-            <MessageCircle className="h-4 w-4 text-gold" /> {STUDIO.whatsappExibicao}
-          </a>
-          <Link to="/privacidade" className="block text-primary-foreground/75 underline-offset-4 hover:underline">
-            Privacidade e proteção de dados (LGPD)
-          </Link>
-        </div>
-      </div>
-      <div className="border-t border-primary-foreground/15 py-4 text-center text-xs text-primary-foreground/60">
-        © {new Date().getFullYear()} Ruthe Cristina — Lash Design. Anápolis – GO.
+        <p className="mt-10 text-xs text-primary-foreground/70">
+          © {new Date().getFullYear()} {STUDIO.marca}
+        </p>
       </div>
     </footer>
   );

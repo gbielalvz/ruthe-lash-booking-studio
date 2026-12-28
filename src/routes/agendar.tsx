@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tansta
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { ArrowLeft, ArrowRight, Check, Clock, Gift, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { Gift, Loader2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AnamneseForm } from "@/components/AnamneseForm";
@@ -37,17 +37,28 @@ import {
   formatDuracao,
   formatHora,
   gerarHorarios,
+  type Horario,
   hojeSP,
   JANELA_AGENDA_DIAS,
+  MAX_PENDENTES,
   paraInstante,
   podeCancelarOnline,
   restanteNoEstudio,
   ROTULO_COR,
   ROTULO_TIPO,
+  semProprioHorario,
   somarDias,
   type TipoAtendimento,
 } from "@/lib/agenda";
-import { creditoDisponivel, fichaQuery, meusAgendamentosQuery, ocupadosQuery, perfilQuery } from "@/lib/cliente-queries";
+import {
+  atingiuLimitePendentes,
+  creditoDisponivel,
+  fichaQuery,
+  meusAgendamentosQuery,
+  ocupadosQuery,
+  perfilQuery,
+} from "@/lib/cliente-queries";
+import { lerPolitica } from "@/lib/politica";
 import { catalogoQuery, temManutencao } from "@/lib/queries";
 import { CRITERIOS_MANUTENCAO } from "@/lib/studio";
 import { cn } from "@/lib/utils";
@@ -89,9 +100,16 @@ export const Route = createFileRoute("/agendar")({
   head: () => ({
     meta: [
       { title: "Agendar horário | Ruthe Cristina — Lash Design" },
-      { name: "description", content: "Escolha o procedimento, o dia e o horário e reserve seu atendimento com a Ruthe Cristina em Anápolis – GO." },
+      {
+        name: "description",
+        content:
+          "Escolha o procedimento, o dia e o horário e reserve seu atendimento com a Ruthe Cristina em Anápolis – GO.",
+      },
       { property: "og:title", content: "Agendar horário | Ruthe Cristina — Lash Design" },
-      { property: "og:description", content: "Agendamento online de extensão de cílios e Lash Lifting." },
+      {
+        property: "og:description",
+        content: "Agendamento online de extensão de cílios e Lash Lifting.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -100,6 +118,12 @@ export const Route = createFileRoute("/agendar")({
 });
 
 const ETAPAS = ["Serviço", "Data e horário", "Sua conta", "Anamnese", "Confirmação"] as const;
+
+const TURNOS = [
+  { nome: "Manhã", de: "00:00", ate: "12:00" },
+  { nome: "Tarde", de: "12:00", ate: "18:00" },
+  { nome: "Noite", de: "18:00", ate: "24:00" },
+] as const;
 
 function Agendar() {
   const { data: catalogo } = useSuspenseQuery(catalogoQuery);
@@ -112,19 +136,41 @@ function Agendar() {
 
   const servico = catalogo.servicos.find((s) => s.id === busca.servico) ?? null;
   const manutencaoDisponivel = servico ? temManutencao(servico) : false;
-  const tipo: TipoAtendimento = busca.tipo === "manutencao" && manutencaoDisponivel ? "manutencao" : "aplicacao";
+  const tipo: TipoAtendimento =
+    busca.tipo === "manutencao" && manutencaoDisponivel ? "manutencao" : "aplicacao";
   const cor: CorFio | null = servico?.tem_cor_marrom ? (busca.cor ?? null) : null;
-  const duracao = servico ? (tipo === "manutencao" ? (servico.duracao_manutencao_min ?? servico.duracao_min) : servico.duracao_min) : 0;
-  const preco = servico ? (tipo === "manutencao" ? (servico.preco_manutencao ?? servico.preco_aplicacao) : servico.preco_aplicacao) : 0;
+  const duracao = servico
+    ? tipo === "manutencao"
+      ? (servico.duracao_manutencao_min ?? servico.duracao_min)
+      : servico.duracao_min
+    : 0;
+  const preco = servico
+    ? tipo === "manutencao"
+      ? (servico.preco_manutencao ?? servico.preco_aplicacao)
+      : servico.preco_aplicacao
+    : 0;
   const passo1ok = !!servico && (!servico.tem_cor_marrom || cor !== null);
 
   const hoje = hojeSP();
   const dataMax = somarDias(hoje, JANELA_AGENDA_DIAS);
-  const dataValida = !!busca.data && busca.data >= hoje && busca.data <= dataMax && ehDiaDeAtendimento(busca.data);
+  const dataValida =
+    !!busca.data && busca.data >= hoje && busca.data <= dataMax && ehDiaDeAtendimento(busca.data);
   const data = dataValida ? busca.data : undefined;
 
+  const meus = useQuery(meusAgendamentosQuery(userId));
+  const reagendando = busca.reagendar
+    ? (meus.data?.find((a) => a.id === busca.reagendar) ?? null)
+    : null;
+
   const ocupados = useQuery(ocupadosQuery(passo1ok ? data : undefined));
-  const horarios = data && ocupados.data ? gerarHorarios({ data, duracaoMin: duracao, ocupados: ocupados.data }) : [];
+  const horarios =
+    data && ocupados.data
+      ? gerarHorarios({
+          data,
+          duracaoMin: duracao,
+          ocupados: semProprioHorario(ocupados.data, reagendando),
+        })
+      : [];
   const horaEscolhida = horarios.find((h) => h.hora === busca.hora && h.disponivel) ?? null;
   // Enquanto a disponibilidade carrega, mantém o horário já escolhido na URL.
   const hora = horaEscolhida?.hora ?? (ocupados.isPending && busca.hora ? busca.hora : undefined);
@@ -132,32 +178,44 @@ function Agendar() {
 
   const ficha = useQuery(fichaQuery(userId));
   const perfil = useQuery(perfilQuery(userId));
-  const meus = useQuery(meusAgendamentosQuery(userId));
 
   const pedido = busca.passo ?? 1;
   let etapa: 1 | 2 | 3 | 4 | 5 = 1;
   if (pedido >= 2 && passo1ok) etapa = 2;
   if (pedido >= 3 && passo2ok) {
     if (!session) etapa = 3;
-    else if (!ficha.data) etapa = 4;
+    else if (!ficha.data?.autoriza_procedimento) etapa = 4;
     else etapa = 5;
   }
-  const carregandoConta = pedido >= 3 && passo2ok && (sessaoPendente || (!!session && ficha.isPending));
+  const carregandoConta =
+    pedido >= 3 && passo2ok && (sessaoPendente || (!!session && ficha.isPending));
 
   const [modalManutencao, setModalManutencao] = useState(false);
   const [cienteManutencao, setCienteManutencao] = useState(false);
   const [observacao, setObservacao] = useState("");
   const [aceitaPolitica, setAceitaPolitica] = useState(false);
+  const resumoRef = useRef<HTMLElement>(null);
 
-  const reagendando = busca.reagendar ? (meus.data?.find((a) => a.id === busca.reagendar) ?? null) : null;
   const creditoAtual = creditoDisponivel(meus.data);
   // Ao reagendar um atendimento com sinal pago (e que não veio de crédito), o sinal vira crédito.
   const creditoDoReagendamento =
-    reagendando && reagendando.sinal_pago && reagendando.credito_origem_id === null ? Number(reagendando.valor_sinal) : null;
+    reagendando && reagendando.sinal_pago && reagendando.credito_origem_id === null
+      ? Number(reagendando.valor_sinal)
+      : null;
+  const politica = lerPolitica(catalogo.config);
   const valorCredito = creditoAtual ? Number(creditoAtual.valor_sinal) : creditoDoReagendamento;
-  const sinal = valorCredito !== null ? Math.min(valorCredito, preco) : calcularSinal(preco, catalogo.config?.percentual_sinal ?? 25);
+  const sinal =
+    valorCredito !== null
+      ? Math.min(valorCredito, preco)
+      : calcularSinal(preco, politica.percentual);
   const reagendamentoBloqueado =
     !!reagendando && !podeCancelarOnline(reagendando.inicio, reagendando.sinal_pago);
+  // Sem achar o agendamento antigo, confirmar criaria um segundo horário em vez de trocar.
+  const reagendamentoInvalido =
+    !!busca.reagendar &&
+    meus.isSuccess &&
+    (!reagendando || (reagendando.status !== "pendente" && reagendando.status !== "confirmado"));
+  const limitePendentes = atingiuLimitePendentes(meus.data, reagendando?.id);
 
   const confirmar = useMutation({
     mutationFn: async () => {
@@ -186,11 +244,34 @@ function Agendar() {
     },
   });
 
-  const ir = (parcial: BuscaAgendar) => navigate({ to: ".", search: (prev) => ({ ...prev, ...parcial }), resetScroll: parcial.passo !== undefined });
+  // Depois de reservar, a lista é recarregada antes de trocar de página; não mostra avisos sobre ela.
+  const reservando = confirmar.isPending || confirmar.isSuccess;
+  const podeConfirmar =
+    aceitaPolitica &&
+    meus.isSuccess &&
+    !reservando &&
+    !!horaEscolhida &&
+    !reagendamentoBloqueado &&
+    !reagendamentoInvalido &&
+    !limitePendentes;
+
+  const ir = (parcial: BuscaAgendar) =>
+    navigate({
+      to: ".",
+      search: (prev) => ({ ...prev, ...parcial }),
+      resetScroll: parcial.passo !== undefined,
+    });
 
   function escolherServico(id: string) {
     const { reagendar } = busca;
-    void navigate({ to: ".", search: { servico: id, ...(reagendar ? { reagendar } : {}) }, resetScroll: false });
+    void navigate({
+      to: ".",
+      search: { servico: id, ...(reagendar ? { reagendar } : {}) },
+      resetScroll: false,
+    });
+    // No celular o resumo fica abaixo da lista; leva a cliente até ele.
+    if (window.matchMedia("(max-width: 1023px)").matches)
+      resumoRef.current?.scrollIntoView({ block: "start" });
   }
 
   function escolherTipo(t: TipoAtendimento) {
@@ -198,7 +279,11 @@ function Agendar() {
       setCienteManutencao(false);
       setModalManutencao(true);
     } else {
-      void navigate({ to: ".", search: ({ hora: _h, ...prev }) => ({ ...prev, tipo: "aplicacao" as const }), resetScroll: false });
+      void navigate({
+        to: ".",
+        search: ({ hora: _h, ...prev }) => ({ ...prev, tipo: "aplicacao" as const }),
+        resetScroll: false,
+      });
     }
   }
 
@@ -206,217 +291,344 @@ function Agendar() {
 
   return (
     <PageShell>
-      <div className="bg-silk">
-        <div className="mx-auto max-w-3xl px-4 pb-6 pt-10 text-center sm:px-6">
-          <p className="text-xs font-medium uppercase tracking-[0.35em] text-gold-deep">Agendamento online</p>
-          <h1 className="mt-2 text-4xl font-medium text-primary sm:text-5xl">
+      <div className="border-b border-border">
+        <div className="mx-auto max-w-6xl px-4 pb-7 pt-10 sm:px-6">
+          <h1 className="text-4xl font-medium text-primary sm:text-5xl">
             {reagendando ? "Reagendar atendimento" : "Agende seu horário"}
           </h1>
-          <ol className="mt-6 flex items-center justify-center gap-1.5 sm:gap-3" aria-label="Etapas do agendamento">
+          <ol className="mt-7 grid grid-cols-5 gap-2 sm:gap-4" aria-label="Etapas do agendamento">
             {ETAPAS.map((nome, i) => {
               const n = i + 1;
               return (
-                <li key={nome} className="flex items-center gap-1.5 sm:gap-3" aria-current={n === etapa ? "step" : undefined}>
+                <li
+                  key={nome}
+                  aria-current={n === etapa ? "step" : undefined}
+                  className={cn(
+                    "border-t-3 pt-2",
+                    n <= etapa ? "border-gold-deep" : "border-border",
+                  )}
+                >
                   <span
                     className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-full border text-xs font-semibold",
-                      n < etapa && "border-gold bg-gold text-primary",
-                      n === etapa && "border-primary bg-primary text-primary-foreground",
-                      n > etapa && "border-border bg-card text-muted-foreground",
+                      "sr-only text-sm sm:not-sr-only",
+                      n === etapa ? "font-semibold text-primary" : "text-muted-foreground",
                     )}
                   >
-                    {n < etapa ? <Check className="h-4 w-4" /> : n}
-                  </span>
-                  <span className={cn("hidden text-xs sm:inline", n === etapa ? "font-semibold text-primary" : "text-muted-foreground")}>
                     {nome}
                   </span>
-                  {n < ETAPAS.length && <span className="h-px w-3 bg-border sm:w-6" />}
                 </li>
               );
             })}
           </ol>
-          <p className="mt-3 text-sm text-muted-foreground sm:hidden">
-            Etapa {etapa} de 5: {ETAPAS[etapa - 1]}
+          <p className="mt-1 text-sm text-primary sm:hidden">
+            Etapa {etapa} de {ETAPAS.length}: <strong>{ETAPAS[etapa - 1]}</strong>
           </p>
         </div>
       </div>
 
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        {reagendando && (
-          <p className="mb-6 rounded-xl border border-gold/50 bg-gold-soft/30 p-4 text-sm text-foreground/85">
-            Você está reagendando <strong>{reagendando.servico_nome}</strong> de {formatData(reagendando.inicio)} às{" "}
-            {formatHora(reagendando.inicio)}. O horário antigo só é liberado quando você confirmar o novo.
+      <div
+        className={cn(
+          "mx-auto px-4 py-10 sm:px-6",
+          etapa <= 2 && !carregandoConta ? "max-w-6xl" : "max-w-3xl",
+        )}
+      >
+        {reagendando && !reagendamentoInvalido && (
+          <p className="mb-8 rounded-xl bg-gold-soft/40 p-4 text-sm leading-relaxed text-foreground">
+            Você está reagendando <strong>{reagendando.servico_nome}</strong> de{" "}
+            {formatData(reagendando.inicio)} às {formatHora(reagendando.inicio)}. O horário antigo
+            só é liberado quando você confirmar o novo.
+          </p>
+        )}
+        {reagendamentoInvalido && !reservando && (
+          <p
+            role="alert"
+            className="mb-8 rounded-xl border border-destructive/40 bg-card p-4 text-sm text-destructive"
+          >
+            O agendamento que você quer trocar não foi encontrado ou já foi encerrado.{" "}
+            <Link to="/minha-conta" className="underline underline-offset-4">
+              Ver meus agendamentos
+            </Link>
           </p>
         )}
 
-        {/* ETAPA 1 */}
-        {etapa === 1 && (
-          <section className="space-y-6">
-            <h2 className="text-3xl font-medium text-primary">1. Escolha o procedimento</h2>
-            <div role="radiogroup" aria-label="Procedimento" className="grid gap-3 sm:grid-cols-2">
-              {catalogo.servicos.map((s) => {
-                const ativo = s.id === servico?.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={ativo}
-                    onClick={() => escolherServico(s.id)}
-                    className={cn(
-                      "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border bg-card p-3 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring",
-                      ativo ? "border-gold ring-2 ring-gold" : "border-border hover:border-gold/60",
-                    )}
-                  >
-                    <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl">
-                      <FotoServico servico={{ foto_url: s.foto_url, nome: "" }} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-display text-xl font-semibold text-primary">{s.nome}</span>
-                      <span className="block text-sm text-muted-foreground">
-                        {formatBRL(s.preco_aplicacao)} · {s.duracao_exibicao || formatDuracao(s.duracao_min)}
-                      </span>
-                      {s.mimo_incluso && <span className="block text-xs text-gold-deep">+ mimo: {s.mimo_incluso}</span>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {servico && (
-              <div className="space-y-5 rounded-2xl border border-border bg-card p-5">
-                <div>
-                  <p className="text-sm font-medium text-primary">Tipo de atendimento</p>
-                  <div role="radiogroup" aria-label="Tipo de atendimento" className="mt-2 flex flex-wrap gap-2">
-                    <Opcao ativo={tipo === "aplicacao"} onClick={() => escolherTipo("aplicacao")}>
-                      Aplicação · {formatBRL(servico.preco_aplicacao)}
-                    </Opcao>
-                    {manutencaoDisponivel && (
-                      <Opcao ativo={tipo === "manutencao"} onClick={() => escolherTipo("manutencao")}>
-                        Manutenção · {formatBRL(servico.preco_manutencao ?? 0)}
-                      </Opcao>
-                    )}
-                  </div>
-                  {!manutencaoDisponivel && servico.retencao_texto && (
-                    <p className="mt-2 text-xs text-muted-foreground">Esta técnica não possui manutenção. {servico.retencao_texto}.</p>
-                  )}
+        {/* ETAPAS 1 e 2: escolha à esquerda, resumo fixo à direita */}
+        {etapa <= 2 && !carregandoConta && (
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-12">
+            {etapa === 1 && (
+              <section>
+                <h2 className="text-3xl font-medium text-primary">Escolha o procedimento</h2>
+                <div
+                  role="radiogroup"
+                  aria-label="Procedimento"
+                  className="mt-6 grid gap-3 sm:grid-cols-2"
+                >
+                  {catalogo.servicos.map((s) => {
+                    const ativo = s.id === servico?.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={ativo}
+                        onClick={() => escolherServico(s.id)}
+                        className={cn(
+                          "grid cursor-pointer grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-4 rounded-xl border bg-card p-3 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring",
+                          ativo
+                            ? "border-primary bg-gold-soft/40"
+                            : "border-border hover:border-gold-deep",
+                        )}
+                      >
+                        <span className="aspect-square overflow-hidden rounded-lg">
+                          <FotoServico servico={{ foto_url: s.foto_url, nome: "" }} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-display text-2xl font-semibold leading-tight text-primary">
+                            {s.nome}
+                          </span>
+                          <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+                            <span className="font-semibold tabular-nums text-primary">
+                              {formatBRL(s.preco_aplicacao)}
+                            </span>
+                            <span>{s.duracao_exibicao || formatDuracao(s.duracao_min)}</span>
+                          </span>
+                          {s.mimo_incluso && (
+                            <span className="mt-0.5 block text-sm text-gold-deep">
+                              Inclui {s.mimo_incluso}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                {servico.tem_cor_marrom && (
-                  <div>
-                    <p className="text-sm font-medium text-primary">Cor dos fios</p>
-                    <div role="radiogroup" aria-label="Cor dos fios" className="mt-2 flex gap-2">
-                      {(["preto", "marrom"] as const).map((c) => (
-                        <Opcao key={c} ativo={cor === c} onClick={() => void ir({ cor: c })}>
-                          {ROTULO_COR[c]}
-                        </Opcao>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {servico.mimo_incluso && tipo === "aplicacao" && <Mimo nome={servico.mimo_incluso} />}
-              </div>
+              </section>
             )}
 
-            <div className="flex justify-end">
-              <Button size="lg" className="rounded-full" disabled={!passo1ok} onClick={() => void ir({ passo: 2 })}>
-                Escolher data e horário <ArrowRight />
-              </Button>
-            </div>
-          </section>
-        )}
+            {etapa === 2 && servico && (
+              <section>
+                <h2 className="text-3xl font-medium text-primary">Escolha a data e o horário</h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  Atendimento de terça a sábado, das 08h às 21h (horário de Brasília).
+                </p>
+                <div className="mt-6 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)]">
+                  <div className="mx-auto self-start rounded-xl border border-border bg-card p-2 md:mx-0">
+                    <Calendar
+                      mode="single"
+                      locale={ptBR}
+                      selected={data ? new Date(`${data}T12:00:00`) : undefined}
+                      defaultMonth={
+                        data ? new Date(`${data}T12:00:00`) : new Date(`${hoje}T12:00:00`)
+                      }
+                      startMonth={new Date(`${hoje}T12:00:00`)}
+                      endMonth={new Date(`${dataMax}T12:00:00`)}
+                      disabled={(d) => {
+                        const s = format(d, "yyyy-MM-dd");
+                        return s < hoje || s > dataMax || !ehDiaDeAtendimento(s);
+                      }}
+                      onSelect={(d) => {
+                        if (!d) return;
+                        void navigate({
+                          to: ".",
+                          search: ({ hora: _h, ...prev }) => ({
+                            ...prev,
+                            data: format(d, "yyyy-MM-dd"),
+                          }),
+                          resetScroll: false,
+                        });
+                      }}
+                      className="pointer-events-auto rounded-xl bg-card [--cell-size:2.6rem]"
+                    />
+                  </div>
+                  <div>
+                    {!data && (
+                      <p className="rounded-xl bg-secondary p-6 text-sm text-muted-foreground">
+                        Escolha um dia no calendário para ver os horários livres.
+                      </p>
+                    )}
+                    {data && (
+                      <>
+                        <p className="font-display text-2xl font-semibold text-primary first-letter:uppercase">
+                          {formatDataDia(data)}
+                        </p>
+                        {ocupados.isPending && (
+                          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+                            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{" "}
+                            Carregando horários…
+                          </p>
+                        )}
+                        {ocupados.isError && (
+                          <p role="alert" className="mt-4 text-sm text-destructive">
+                            Não foi possível carregar os horários.{" "}
+                            <button
+                              type="button"
+                              className="underline"
+                              onClick={() => void ocupados.refetch()}
+                            >
+                              Tentar novamente
+                            </button>
+                          </p>
+                        )}
+                        {ocupados.isSuccess && horarios.every((h) => !h.disponivel) && (
+                          <p className="mt-4 rounded-xl bg-secondary p-6 text-sm text-muted-foreground">
+                            Não há horários livres neste dia para este procedimento. Escolha outra
+                            data.
+                          </p>
+                        )}
+                        {ocupados.isSuccess && horarios.some((h) => h.disponivel) && (
+                          <div role="radiogroup" aria-label="Horário" className="mt-4 space-y-5">
+                            {TURNOS.map((t) => (
+                              <Turno
+                                key={t.nome}
+                                nome={t.nome}
+                                horarios={horarios.filter((h) => h.hora >= t.de && h.hora < t.ate)}
+                                escolhido={hora}
+                                onEscolher={(h) =>
+                                  void navigate({
+                                    to: ".",
+                                    search: (prev) => ({ ...prev, hora: h }),
+                                    resetScroll: false,
+                                  })
+                                }
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
 
-        {/* ETAPA 2 */}
-        {etapa === 2 && servico && (
-          <section className="space-y-6">
-            <h2 className="text-3xl font-medium text-primary">2. Escolha a data e o horário</h2>
-            <p className="text-sm text-muted-foreground">
-              {servico.nome} · {ROTULO_TIPO[tipo]}
-              {cor ? ` · ${ROTULO_COR[cor]}` : ""} · reserva de {formatDuracao(duracao)} na agenda. Atendimento de terça a
-              sábado, das 08h às 21h (horário de Brasília).
-            </p>
-            <div className="grid gap-6 md:grid-cols-[auto_minmax(0,1fr)]">
-              <div className="mx-auto rounded-2xl border border-border bg-card p-2">
-                <Calendar
-                  mode="single"
-                  locale={ptBR}
-                  selected={data ? new Date(`${data}T12:00:00`) : undefined}
-                  defaultMonth={data ? new Date(`${data}T12:00:00`) : new Date(`${hoje}T12:00:00`)}
-                  startMonth={new Date(`${hoje}T12:00:00`)}
-                  endMonth={new Date(`${dataMax}T12:00:00`)}
-                  disabled={(d) => {
-                    const s = format(d, "yyyy-MM-dd");
-                    return s < hoje || s > dataMax || !ehDiaDeAtendimento(s);
-                  }}
-                  onSelect={(d) => {
-                    if (!d) return;
-                    void navigate({
-                      to: ".",
-                      search: ({ hora: _h, ...prev }) => ({ ...prev, data: format(d, "yyyy-MM-dd") }),
-                      resetScroll: false,
-                    });
-                  }}
-                  className="pointer-events-auto rounded-xl bg-card [--cell-size:2.5rem]"
-                />
-              </div>
-              <div>
-                {!data && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Escolha um dia no calendário para ver os horários livres.</p>}
-                {data && (
-                  <>
-                    <p className="text-sm font-medium first-letter:uppercase text-primary">{formatDataDia(data)}</p>
-                    {ocupados.isPending && (
-                      <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-                        <Loader2 className="h-4 w-4 animate-spin" /> Carregando horários…
-                      </p>
-                    )}
-                    {ocupados.isError && (
-                      <p role="alert" className="mt-4 text-sm text-destructive">
-                        Não foi possível carregar os horários.{" "}
-                        <button type="button" className="underline" onClick={() => void ocupados.refetch()}>
-                          Tentar novamente
-                        </button>
-                      </p>
-                    )}
-                    {ocupados.isSuccess && horarios.every((h) => !h.disponivel) && (
-                      <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                        Não há horários livres neste dia para este procedimento. Escolha outra data.
-                      </p>
-                    )}
-                    {ocupados.isSuccess && horarios.some((h) => h.disponivel) && (
-                      <div role="radiogroup" aria-label="Horário" className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                        {horarios.map((h) => (
-                          <button
-                            key={h.hora}
-                            type="button"
-                            role="radio"
-                            aria-checked={hora === h.hora}
-                            disabled={!h.disponivel}
-                            onClick={() => void navigate({ to: ".", search: (prev) => ({ ...prev, hora: h.hora }), resetScroll: false })}
-                            className={cn(
-                              "rounded-xl border px-2 py-2.5 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring",
-                              hora === h.hora
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "border-border bg-card text-primary hover:border-gold",
-                              !h.disponivel && "cursor-not-allowed border-dashed bg-muted text-muted-foreground/60 line-through hover:border-border",
-                            )}
+            <aside
+              ref={resumoRef}
+              aria-label="Resumo do agendamento"
+              className="scroll-mt-24 self-start rounded-xl border border-border bg-card p-6 lg:sticky lg:top-24"
+            >
+              {!servico ? (
+                <>
+                  <h2 className="text-2xl font-medium text-primary">Seu agendamento</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    Escolha um procedimento para ver o valor, o sinal e os horários livres.
+                  </p>
+                </>
+              ) : (
+                <div className="space-y-5">
+                  <h2 className="text-3xl font-medium leading-tight text-primary">
+                    {servico.nome}
+                  </h2>
+                  {etapa === 1 && (
+                    <>
+                      <div>
+                        <p className="text-sm font-medium text-primary">Tipo de atendimento</p>
+                        <div
+                          role="radiogroup"
+                          aria-label="Tipo de atendimento"
+                          className="mt-2 flex flex-wrap gap-2"
+                        >
+                          <Opcao
+                            ativo={tipo === "aplicacao"}
+                            onClick={() => escolherTipo("aplicacao")}
                           >
-                            {h.hora}
-                          </button>
-                        ))}
+                            Aplicação
+                          </Opcao>
+                          {manutencaoDisponivel && (
+                            <Opcao
+                              ativo={tipo === "manutencao"}
+                              onClick={() => escolherTipo("manutencao")}
+                            >
+                              Manutenção
+                            </Opcao>
+                          )}
+                        </div>
+                        {!manutencaoDisponivel && (
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            Este serviço não possui manutenção.
+                          </p>
+                        )}
                       </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="flex justify-between gap-3">
-              <Button variant="outline" className="rounded-full" onClick={() => void ir({ passo: 1 })}>
-                <ArrowLeft /> Voltar
-              </Button>
-              <Button size="lg" className="rounded-full" disabled={!passo2ok || !horaEscolhida} onClick={() => void ir({ passo: 3 })}>
-                Continuar <ArrowRight />
-              </Button>
-            </div>
-          </section>
+                      {servico.tem_cor_marrom && (
+                        <div>
+                          <p className="text-sm font-medium text-primary">Cor dos fios</p>
+                          <div
+                            role="radiogroup"
+                            aria-label="Cor dos fios"
+                            className="mt-2 flex gap-2"
+                          >
+                            {(["preto", "marrom"] as const).map((c) => (
+                              <Opcao key={c} ativo={cor === c} onClick={() => void ir({ cor: c })}>
+                                {ROTULO_COR[c]}
+                              </Opcao>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {etapa === 2 && (
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {ROTULO_TIPO[tipo]}
+                      {cor ? `, fios na cor ${ROTULO_COR[cor].toLowerCase()}` : ""}
+                      {data && (
+                        <span className="mt-2 block font-medium text-primary first-letter:uppercase">
+                          {formatDataDia(data)}
+                          {hora ? ` às ${hora}` : ""}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                  {servico.mimo_incluso && tipo === "aplicacao" && (
+                    <Mimo nome={servico.mimo_incluso} />
+                  )}
+                  <Valores
+                    preco={preco}
+                    sinal={sinal}
+                    rotuloSinal={
+                      valorCredito !== null
+                        ? "Sinal coberto por crédito"
+                        : `Sinal de ${politica.sinal} via Pix`
+                    }
+                    duracao={formatDuracao(duracao)}
+                  />
+                  {etapa === 1 ? (
+                    <div>
+                      <Button
+                        size="lg"
+                        className="w-full rounded-full"
+                        disabled={!passo1ok}
+                        onClick={() => void ir({ passo: 2 })}
+                      >
+                        Escolher data e horário
+                      </Button>
+                      {!passo1ok && (
+                        <p className="mt-2 text-center text-sm text-muted-foreground">
+                          Escolha a cor dos fios para continuar.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Button
+                        size="lg"
+                        className="w-full rounded-full"
+                        disabled={!passo2ok || !horaEscolhida}
+                        onClick={() => void ir({ passo: 3 })}
+                      >
+                        Continuar
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="h-11 w-full rounded-full"
+                        onClick={() => void ir({ passo: 1 })}
+                      >
+                        Trocar procedimento
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </aside>
+          </div>
         )}
 
         {carregandoConta && (
@@ -428,22 +640,38 @@ function Agendar() {
         {/* ETAPA 3 */}
         {etapa === 3 && !carregandoConta && servico && data && hora && (
           <section className="space-y-6">
-            <h2 className="text-3xl font-medium text-primary">3. Entre ou crie sua conta</h2>
-            <Resumo servico={servico.nome} tipo={tipo} cor={cor} data={data} hora={hora} duracao={duracao} />
+            <h2 className="text-3xl font-medium text-primary">Entre ou crie sua conta</h2>
+            <Resumo
+              servico={servico.nome}
+              tipo={tipo}
+              cor={cor}
+              data={data}
+              hora={hora}
+              duracao={duracao}
+            />
             <div className="rounded-2xl border border-border bg-card p-6 text-center">
               <p className="text-sm text-muted-foreground">
-                Para reservar o horário e acompanhar seus agendamentos, entre com e-mail e senha ou com sua conta Google.
-                Sua escolha de serviço e horário fica guardada.
+                Para reservar o horário e acompanhar seus agendamentos, entre com e-mail e senha ou
+                com sua conta Google. Sua escolha de serviço e horário fica guardada.
               </p>
               <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <CriarContaButton callbackURL={urlRetorno} size="lg" className="rounded-full" />
-                <EntrarButton callbackURL={urlRetorno} size="lg" variant="outline" className="rounded-full">
+                <EntrarButton
+                  callbackURL={urlRetorno}
+                  size="lg"
+                  variant="outline"
+                  className="rounded-full"
+                >
                   Já tenho conta
                 </EntrarButton>
               </div>
             </div>
-            <Button variant="outline" className="rounded-full" onClick={() => void ir({ passo: 2 })}>
-              <ArrowLeft /> Voltar
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => void ir({ passo: 2 })}
+            >
+              Voltar
             </Button>
           </section>
         )}
@@ -451,10 +679,10 @@ function Agendar() {
         {/* ETAPA 4 */}
         {etapa === 4 && !carregandoConta && userId && (
           <section className="space-y-6">
-            <h2 className="text-3xl font-medium text-primary">4. Ficha de anamnese</h2>
+            <h2 className="text-3xl font-medium text-primary">Ficha de anamnese</h2>
             <p className="text-sm text-muted-foreground">
-              Obrigatória no primeiro agendamento. Ela garante que o procedimento seja seguro para você e fica salva para
-              as próximas visitas.
+              Obrigatória no primeiro agendamento. Ela garante que o procedimento seja seguro para
+              você e fica salva para as próximas visitas.
             </p>
             {ficha.isError ? (
               <p role="alert" className="text-sm text-destructive">
@@ -476,8 +704,12 @@ function Agendar() {
                 />
               </div>
             )}
-            <Button variant="outline" className="rounded-full" onClick={() => void ir({ passo: 2 })}>
-              <ArrowLeft /> Voltar
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => void ir({ passo: 2 })}
+            >
+              Voltar
             </Button>
           </section>
         )}
@@ -485,67 +717,114 @@ function Agendar() {
         {/* ETAPA 5 */}
         {etapa === 5 && !carregandoConta && servico && data && hora && (
           <section className="space-y-6">
-            <h2 className="text-3xl font-medium text-primary">5. Revise e confirme</h2>
-            <Resumo servico={servico.nome} tipo={tipo} cor={cor} data={data} hora={hora} duracao={duracao} />
+            <h2 className="text-3xl font-medium text-primary">Revise e confirme</h2>
+            <Resumo
+              servico={servico.nome}
+              tipo={tipo}
+              cor={cor}
+              data={data}
+              hora={hora}
+              duracao={duracao}
+            />
             {servico.mimo_incluso && tipo === "aplicacao" && <Mimo nome={servico.mimo_incluso} />}
 
-            <dl className="divide-y divide-border rounded-2xl border border-border bg-card text-sm">
-              <div className="flex justify-between gap-4 p-4">
-                <dt className="text-muted-foreground">Valor do atendimento</dt>
-                <dd className="font-semibold text-primary">{formatBRL(preco)}</dd>
-              </div>
-              <div className="flex justify-between gap-4 p-4">
-                <dt className="text-muted-foreground">
-                  {valorCredito !== null ? "Sinal coberto pelo seu crédito" : `Sinal de ${catalogo.config?.percentual_sinal ?? 25}% via Pix (agora)`}
-                </dt>
-                <dd className="font-semibold text-gold-deep">{formatBRL(sinal)}</dd>
-              </div>
-              <div className="flex justify-between gap-4 p-4">
-                <dt className="text-muted-foreground">Restante no estúdio, no dia</dt>
-                <dd className="font-semibold text-primary">{formatBRL(restanteNoEstudio(preco, sinal))}</dd>
-              </div>
-            </dl>
+            <div className="rounded-xl border border-border bg-card px-5 py-1">
+              <Valores
+                preco={preco}
+                sinal={sinal}
+                rotuloSinal={
+                  valorCredito !== null
+                    ? "Sinal coberto pelo seu crédito"
+                    : `Sinal de ${politica.sinal} via Pix (agora)`
+                }
+              />
+            </div>
 
             {valorCredito !== null ? (
               <p className="rounded-xl border border-gold/50 bg-gold-soft/30 p-4 text-sm text-foreground/85">
-                Você tem um crédito de {formatBRL(valorCredito)} do sinal anterior. Ele será usado nesta remarcação e o
-                horário já fica confirmado, sem novo Pix. O crédito vale para uma única remarcação.
+                Você tem um crédito de {formatBRL(valorCredito)} do sinal anterior. Ele será usado
+                nesta remarcação e o horário já fica confirmado, sem novo Pix. O crédito vale para
+                uma única remarcação.
               </p>
             ) : (
               <p className="rounded-xl border border-border bg-secondary/60 p-4 text-sm text-foreground/85">
-                Após confirmar, você terá <strong>2 horas</strong> para pagar o sinal por Pix e enviar o comprovante pelo
-                WhatsApp. Sem a confirmação nesse prazo, o horário volta a ficar disponível.
+                Após confirmar, você terá <strong>{politica.prazo}</strong> para pagar o sinal por
+                Pix e enviar o comprovante pelo WhatsApp. Sem a confirmação nesse prazo, o horário
+                volta a ficar disponível.
               </p>
             )}
 
             {reagendamentoBloqueado && (
-              <p role="alert" className="rounded-xl border border-destructive/40 bg-card p-4 text-sm text-destructive">
-                Faltam menos de 24 horas para o atendimento que você quer reagendar. Fale com a Ruthe pelo WhatsApp.
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/40 bg-card p-4 text-sm text-destructive"
+              >
+                Faltam menos de 24 horas para o atendimento que você quer reagendar. Fale com a
+                Ruthe pelo WhatsApp.
+              </p>
+            )}
+
+            {limitePendentes && !reservando && (
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/40 bg-card p-4 text-sm text-destructive"
+              >
+                Você já tem {MAX_PENDENTES} agendamentos aguardando o sinal. Conclua o pagamento
+                antes de marcar outro.{" "}
+                <Link to="/minha-conta" className="underline underline-offset-4">
+                  Ver meus agendamentos
+                </Link>
+              </p>
+            )}
+            {meus.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                Não foi possível conferir seus agendamentos.{" "}
+                <button
+                  type="button"
+                  className="underline underline-offset-4"
+                  onClick={() => void meus.refetch()}
+                >
+                  Tentar novamente
+                </button>
               </p>
             )}
 
             <div className="space-y-1.5">
               <Label htmlFor="obs">Observação para a Ruthe (opcional)</Label>
-              <Textarea id="obs" maxLength={500} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+              <Textarea
+                id="obs"
+                maxLength={500}
+                value={observacao}
+                onChange={(e) => setObservacao(e.target.value)}
+              />
             </div>
 
             <div className="flex items-start gap-3">
-              <Checkbox id="politica" checked={aceitaPolitica} onCheckedChange={(v) => setAceitaPolitica(v === true)} className="mt-0.5" />
+              <Checkbox
+                id="politica"
+                checked={aceitaPolitica}
+                onCheckedChange={(v) => setAceitaPolitica(v === true)}
+                className="mt-0.5"
+              />
               <Label htmlFor="politica" className="text-sm font-normal leading-relaxed">
-                Estou ciente de que o sinal não é reembolsado. Cancelando ou reagendando com mais de 24h de antecedência,
-                ele vira crédito para remarcar uma única vez em até 30 dias; com menos de 24h ou em caso de falta, o
-                sinal é perdido.
+                Estou ciente de que o sinal não é reembolsado. Cancelando ou reagendando com 24h ou
+                mais de antecedência, ele vira crédito para remarcar uma única vez em até 30 dias;
+                com menos de 24h ou em caso de falta, o sinal é perdido.
               </Label>
             </div>
 
             <div className="flex justify-between gap-3">
-              <Button variant="outline" className="rounded-full" onClick={() => void ir({ passo: 2 })}>
-                <ArrowLeft /> Voltar
+              <Button
+                variant="outline"
+                className="rounded-full"
+                onClick={() => void ir({ passo: 2 })}
+              >
+                Voltar
               </Button>
               <Button
                 size="lg"
                 className="rounded-full"
-                disabled={!aceitaPolitica || confirmar.isPending || !horaEscolhida || reagendamentoBloqueado}
+                disabled={!podeConfirmar}
                 onClick={() => confirmar.mutate()}
               >
                 {confirmar.isPending ? "Reservando…" : "Confirmar agendamento"}
@@ -567,8 +846,12 @@ function Agendar() {
       <AlertDialog open={modalManutencao} onOpenChange={setModalManutencao}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display text-2xl">Antes de agendar a manutenção</AlertDialogTitle>
-            <AlertDialogDescription>Confirme que o seu caso atende aos três critérios abaixo.</AlertDialogDescription>
+            <AlertDialogTitle className="font-display text-2xl">
+              Antes de agendar a manutenção
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Confirme que o seu caso atende aos três critérios abaixo.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <ol className="list-decimal space-y-2 pl-5 text-sm text-foreground/85">
             {CRITERIOS_MANUTENCAO.map((c) => (
@@ -576,7 +859,12 @@ function Agendar() {
             ))}
           </ol>
           <div className="flex items-start gap-3 rounded-xl bg-secondary p-3">
-            <Checkbox id="ciente-manut" checked={cienteManutencao} onCheckedChange={(v) => setCienteManutencao(v === true)} className="mt-0.5" />
+            <Checkbox
+              id="ciente-manut"
+              checked={cienteManutencao}
+              onCheckedChange={(v) => setCienteManutencao(v === true)}
+              className="mt-0.5"
+            />
             <Label htmlFor="ciente-manut" className="text-sm font-normal leading-relaxed">
               Li e confirmo que atendo aos critérios de manutenção.
             </Label>
@@ -586,7 +874,11 @@ function Agendar() {
             <AlertDialogAction
               disabled={!cienteManutencao}
               onClick={() =>
-                void navigate({ to: ".", search: ({ hora: _h, ...prev }) => ({ ...prev, tipo: "manutencao" as const }), resetScroll: false })
+                void navigate({
+                  to: ".",
+                  search: ({ hora: _h, ...prev }) => ({ ...prev, tipo: "manutencao" as const }),
+                  resetScroll: false,
+                })
               }
             >
               Confirmar manutenção
@@ -598,7 +890,15 @@ function Agendar() {
   );
 }
 
-function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
+function Opcao({
+  ativo,
+  onClick,
+  children,
+}: {
+  ativo: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <button
       type="button"
@@ -606,8 +906,10 @@ function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => vo
       aria-checked={ativo}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring",
-        ativo ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-primary hover:border-gold",
+        "min-h-11 cursor-pointer rounded-full border px-5 py-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring",
+        ativo
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-background text-primary hover:border-gold-deep",
       )}
     >
       {children}
@@ -615,27 +917,106 @@ function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => vo
   );
 }
 
+function Turno({
+  nome,
+  horarios,
+  escolhido,
+  onEscolher,
+}: {
+  nome: string;
+  horarios: readonly Horario[];
+  escolhido: string | undefined;
+  onEscolher: (hora: string) => void;
+}) {
+  if (horarios.length === 0) return null;
+  return (
+    <div>
+      <p className="text-sm text-muted-foreground">{nome}</p>
+      <div className="mt-2 grid grid-cols-4 gap-2">
+        {horarios.map((h) => (
+          <button
+            key={h.hora}
+            type="button"
+            role="radio"
+            aria-checked={escolhido === h.hora}
+            disabled={!h.disponivel}
+            onClick={() => onEscolher(h.hora)}
+            className={cn(
+              "min-h-11 rounded-lg border text-sm font-medium tabular-nums transition-colors focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring",
+              escolhido === h.hora
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-primary",
+              h.disponivel
+                ? "cursor-pointer hover:border-gold-deep"
+                : "cursor-not-allowed border-transparent bg-muted font-normal text-muted-foreground line-through",
+            )}
+          >
+            {h.hora}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Valores({
+  preco,
+  sinal,
+  rotuloSinal,
+  duracao,
+}: {
+  preco: number;
+  sinal: number;
+  rotuloSinal: string;
+  duracao?: string;
+}) {
+  const linhas = [
+    ...(duracao ? [{ rotulo: "Tempo reservado", valor: duracao }] : []),
+    { rotulo: "Valor do atendimento", valor: formatBRL(preco) },
+    { rotulo: rotuloSinal, valor: formatBRL(sinal) },
+    { rotulo: "Restante no estúdio, no dia", valor: formatBRL(restanteNoEstudio(preco, sinal)) },
+  ];
+  return (
+    <dl className="divide-y divide-border text-sm">
+      {linhas.map((l) => (
+        <div key={l.rotulo} className="flex items-baseline justify-between gap-4 py-3">
+          <dt className="text-muted-foreground">{l.rotulo}</dt>
+          <dd className="whitespace-nowrap font-semibold tabular-nums text-primary">{l.valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Mimo({ nome }: { nome: string }) {
   return (
-    <p className="flex items-center gap-2 rounded-xl border border-gold/50 bg-gold-soft/40 px-4 py-3 text-sm text-primary">
-      <Gift className="h-4 w-4 shrink-0 text-gold-deep" />
+    <p className="flex items-start gap-2 rounded-xl bg-gold-soft/40 px-4 py-3 text-sm leading-relaxed text-primary">
+      <Gift aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-gold-deep" />
       <span>
-        Mimo especial incluso: <strong>{nome}</strong> — sem custo e sem tempo extra.
+        <strong>{nome}</strong> incluso de mimo, sem custo e sem tempo extra.
       </span>
     </p>
   );
 }
 
-function Resumo(p: { servico: string; tipo: TipoAtendimento; cor: CorFio | null; data: string; hora: string; duracao: number }) {
+function Resumo(p: {
+  servico: string;
+  tipo: TipoAtendimento;
+  cor: CorFio | null;
+  data: string;
+  hora: string;
+  duracao: number;
+}) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5">
-      <p className="font-display text-2xl font-semibold text-primary">{p.servico}</p>
-      <p className="text-sm text-muted-foreground">
+    <div className="rounded-xl border border-border bg-card p-5">
+      <p className="font-display text-3xl font-semibold text-primary">{p.servico}</p>
+      <p className="mt-1 text-sm text-muted-foreground">
         {ROTULO_TIPO[p.tipo]}
-        {p.cor ? ` · Fios ${ROTULO_COR[p.cor].toLowerCase()}` : ""}
+        {p.cor ? `, fios na cor ${ROTULO_COR[p.cor].toLowerCase()}` : ""}. Tempo reservado:{" "}
+        {formatDuracao(p.duracao)}
       </p>
-      <p className="mt-3 flex items-center gap-2 text-sm first-letter:uppercase text-primary">
-        <Clock className="h-4 w-4 text-gold-deep" /> {formatDataDia(p.data)} às {p.hora} · {formatDuracao(p.duracao)}
+      <p className="mt-3 font-medium text-primary first-letter:uppercase">
+        {formatDataDia(p.data)} às {p.hora}
       </p>
     </div>
   );

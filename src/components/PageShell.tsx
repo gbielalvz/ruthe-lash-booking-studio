@@ -15,13 +15,11 @@ export function PageShell({ children, fab = true }: { children: ReactNode; fab?:
   );
 }
 
-export function SectionTitle({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
+export function SectionTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-2xl text-center">
-      {eyebrow && <p className="text-xs font-medium uppercase tracking-[0.35em] text-gold-deep">{eyebrow}</p>}
-      <h2 className="mt-2 text-4xl font-medium text-primary sm:text-5xl">{title}</h2>
-      <div className="gold-rule mx-auto mt-4 w-40" />
-      {children && <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">{children}</p>}
+    <div className="max-w-2xl">
+      <h2 className="text-4xl font-medium leading-tight text-primary sm:text-5xl">{title}</h2>
+      {children && <p className="mt-4 leading-relaxed text-muted-foreground">{children}</p>}
     </div>
   );
 }

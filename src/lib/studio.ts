@@ -46,7 +46,7 @@ export const CUIDADOS_POS = [
 ] as const;
 
 export const CRITERIOS_MANUTENCAO = [
-  "Não realizo manutenção de extensões feitas por outras profissionais — nesse caso é necessária a Remoção + Nova Aplicação.",
+  "Não realizo manutenção de extensões feitas por outras profissionais. Nesse caso, é necessária a Remoção + Nova Aplicação.",
   "O prazo máximo é de até 28 dias (ideal entre 15 e 20 dias), com pelo menos 50% a 60% dos fios.",
   "Após 2 a 3 manutenções, recomenda-se a remoção total e uma nova aplicação.",
 ] as const;

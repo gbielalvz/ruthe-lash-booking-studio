@@ -9,7 +9,13 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { telefoneParaWhatsApp } from "@/lib/admin";
@@ -27,12 +33,28 @@ const CAMPOS = [
 ] as const;
 type CampoTecnico = (typeof CAMPOS)[number]["k"];
 const VAZIO: Record<CampoTecnico, string> = {
-  mapping: "", estilo: "", curvatura: "", espessura: "", modelo_fios: "", adesivo: "", olho_esquerdo: "", olho_direito: "",
+  mapping: "",
+  estilo: "",
+  curvatura: "",
+  espessura: "",
+  modelo_fios: "",
+  adesivo: "",
+  olho_esquerdo: "",
+  olho_direito: "",
 };
 
-export function ClientesTab({ clienteId, onSelecionar }: { clienteId: string | undefined; onSelecionar: (id: string | undefined) => void }) {
+export function ClientesTab({
+  clienteId,
+  onSelecionar,
+}: {
+  clienteId: string | undefined;
+  onSelecionar: (id: string | undefined) => void;
+}) {
   const [busca, setBusca] = useState("");
-  const termo = busca.trim().replace(/[%,()*\\]/g, "").slice(0, 60);
+  const termo = busca
+    .trim()
+    .replace(/[%,()*\\]/g, "")
+    .slice(0, 60);
 
   const clientes = useQuery({
     queryKey: ["admin-clientes", termo],
@@ -40,7 +62,10 @@ export function ClientesTab({ clienteId, onSelecionar }: { clienteId: string | u
     queryFn: async () => {
       let q = supabase.from("profiles").select("*").order("nome").order("user_id").limit(100);
       if (termo) q = q.or(`nome.ilike.%${termo}%,telefone.ilike.%${termo}%,email.ilike.%${termo}%`);
-      const [perfis, alertas] = await Promise.all([q, supabase.from("fichas_anamnese").select("cliente_id").eq("possui_alerta", true).limit(1000)]);
+      const [perfis, alertas] = await Promise.all([
+        q,
+        supabase.from("fichas_anamnese").select("cliente_id").eq("possui_alerta", true).limit(1000),
+      ]);
       if (perfis.error) throw perfis.error;
       if (alertas.error) throw alertas.error;
       const comAlerta = new Set(alertas.data.map((a) => a.cliente_id));
@@ -48,7 +73,8 @@ export function ClientesTab({ clienteId, onSelecionar }: { clienteId: string | u
     },
   });
 
-  if (clienteId) return <DetalheCliente clienteId={clienteId} onVoltar={() => onSelecionar(undefined)} />;
+  if (clienteId)
+    return <DetalheCliente clienteId={clienteId} onVoltar={() => onSelecionar(undefined)} />;
 
   return (
     <div className="space-y-4">
@@ -63,10 +89,16 @@ export function ClientesTab({ clienteId, onSelecionar }: { clienteId: string | u
         />
       </div>
       {clientes.isPending && <Carregando />}
-      {clientes.isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar as clientes.</p>}
+      {clientes.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Não foi possível carregar as clientes.
+        </p>
+      )}
       {clientes.isSuccess && clientes.data.length === 0 && (
         <p className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-          {termo ? "Nenhuma cliente encontrada para essa busca." : "Nenhuma cliente cadastrada ainda."}
+          {termo
+            ? "Nenhuma cliente encontrada para essa busca."
+            : "Nenhuma cliente cadastrada ainda."}
         </p>
       )}
       <ul className="grid gap-2 sm:grid-cols-2">
@@ -78,8 +110,12 @@ export function ClientesTab({ clienteId, onSelecionar }: { clienteId: string | u
               className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-4 text-left hover:border-gold focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring"
             >
               <span className="min-w-0">
-                <span className="block truncate font-medium text-primary">{c.nome || "Sem nome"}</span>
-                <span className="block truncate text-sm text-muted-foreground">{c.telefone || c.email || "Sem contato"}</span>
+                <span className="block truncate font-medium text-primary">
+                  {c.nome || "Sem nome"}
+                </span>
+                <span className="block truncate text-sm text-muted-foreground">
+                  {c.telefone || c.email || "Sem contato"}
+                </span>
               </span>
               {c.possuiAlerta && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground">
@@ -106,18 +142,34 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
       const [perfil, ficha, agendamentos, registros] = await Promise.all([
         supabase.from("profiles").select("*").eq("user_id", clienteId).maybeSingle(),
         supabase.from("fichas_anamnese").select("*").eq("cliente_id", clienteId).maybeSingle(),
-        supabase.from("agendamentos").select("*").eq("cliente_id", clienteId).order("inicio", { ascending: false }).limit(100),
-        supabase.from("registros_tecnicos").select("*").eq("cliente_id", clienteId).order("created_at", { ascending: false }).limit(100),
+        supabase
+          .from("agendamentos")
+          .select("*")
+          .eq("cliente_id", clienteId)
+          .order("inicio", { ascending: false })
+          .limit(100),
+        supabase
+          .from("registros_tecnicos")
+          .select("*")
+          .eq("cliente_id", clienteId)
+          .order("created_at", { ascending: false })
+          .limit(100),
       ]);
       const erro = perfil.error ?? ficha.error ?? agendamentos.error ?? registros.error;
       if (erro) throw erro;
-      return { perfil: perfil.data, ficha: ficha.data, agendamentos: agendamentos.data ?? [], registros: registros.data ?? [] };
+      return {
+        perfil: perfil.data,
+        ficha: ficha.data,
+        agendamentos: agendamentos.data ?? [],
+        registros: registros.data ?? [],
+      };
     },
   });
 
   const salvar = useMutation({
     mutationFn: async () => {
-      if (Object.values(form).every((v) => !v.trim()) && !notas.trim()) throw new Error("Preencha ao menos um campo do prontuário.");
+      if (Object.values(form).every((v) => !v.trim()) && !notas.trim())
+        throw new Error("Preencha ao menos um campo do prontuário.");
       const { error } = await supabase.from("registros_tecnicos").insert({
         cliente_id: clienteId,
         agendamento_id: agendamentoId === "nenhum" ? null : agendamentoId,
@@ -155,7 +207,9 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
         <Button variant="outline" className="rounded-full" onClick={onVoltar}>
           <ArrowLeft /> Voltar
         </Button>
-        <p role="alert" className="text-sm text-destructive">Não foi possível carregar esta cliente.</p>
+        <p role="alert" className="text-sm text-destructive">
+          Não foi possível carregar esta cliente.
+        </p>
       </div>
     );
   }
@@ -174,9 +228,12 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
 
       <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
-          <h3 className="truncate text-3xl font-medium text-primary">{perfil.nome || "Cliente sem nome"}</h3>
+          <h3 className="truncate text-3xl font-medium text-primary">
+            {perfil.nome || "Cliente sem nome"}
+          </h3>
           <p className="truncate text-sm text-muted-foreground">
-            {[perfil.telefone, perfil.email].filter(Boolean).join(" · ") || "Sem contato cadastrado"}
+            {[perfil.telefone, perfil.email].filter(Boolean).join(" · ") ||
+              "Sem contato cadastrado"}
           </p>
         </div>
         {zap && (
@@ -191,7 +248,9 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5 text-sm">
           <h4 className="font-display text-2xl font-medium text-primary">Ficha de anamnese</h4>
-          {!ficha && <p className="mt-3 text-muted-foreground">A cliente ainda não preencheu a ficha.</p>}
+          {!ficha && (
+            <p className="mt-3 text-muted-foreground">A cliente ainda não preencheu a ficha.</p>
+          )}
           {ficha && (
             <>
               {ficha.possui_alerta && (
@@ -203,7 +262,12 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                 {(
                   [
                     ["Nome", dados.nome],
-                    ["Nascimento", dados.nascimento ? formatData(`${dados.nascimento}T12:00:00-03:00`, "curta") : ""],
+                    [
+                      "Nascimento",
+                      dados.nascimento
+                        ? formatData(`${dados.nascimento}T12:00:00-03:00`, "curta")
+                        : "",
+                    ],
                     ["Telefone", dados.telefone],
                     ["E-mail", dados.email],
                     ["CPF", dados.cpf],
@@ -212,7 +276,7 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                   ] as const
                 ).map(([r, v]) => (
                   <div key={r}>
-                    <dt className="text-xs uppercase tracking-widest text-muted-foreground">{r}</dt>
+                    <dt className="text-sm text-muted-foreground">{r}</dt>
                     <dd className="break-words text-primary">{v || "—"}</dd>
                   </div>
                 ))}
@@ -224,7 +288,11 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                   return (
                     <li key={p.chave} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
                       <span className="text-muted-foreground">{p.texto}</span>
-                      <span className={risco ? "font-semibold text-destructive" : "font-medium text-primary"}>
+                      <span
+                        className={
+                          risco ? "font-semibold text-destructive" : "font-medium text-primary"
+                        }
+                      >
                         {r?.resposta ? "Sim" : "Não"}
                         {r?.resposta && r.detalhe ? ` — ${r.detalhe}` : ""}
                       </span>
@@ -232,10 +300,16 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                   );
                 })}
               </ul>
-              {respostas.outras_informacoes && <p className="mt-3 text-foreground/85">Outras informações: {respostas.outras_informacoes}</p>}
+              {respostas.outras_informacoes && (
+                <p className="mt-3 text-foreground/85">
+                  Outras informações: {respostas.outras_informacoes}
+                </p>
+              )}
               <p className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">
-                Procedimento: {ficha.autoriza_procedimento ? "autorizado" : "não autorizado"} · Uso de imagem no Instagram:{" "}
-                <strong>{ficha.autoriza_imagem ? "autorizado" : "NÃO autorizado"}</strong> · Assinada em {formatData(ficha.assinado_em, "curta")}
+                Procedimento: {ficha.autoriza_procedimento ? "autorizado" : "não autorizado"} · Uso
+                de imagem no Instagram:{" "}
+                <strong>{ficha.autoriza_imagem ? "autorizado" : "NÃO autorizado"}</strong> ·
+                Assinada em {formatData(ficha.assinado_em, "curta")}
               </p>
             </>
           )}
@@ -243,10 +317,15 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
 
         <section className="rounded-2xl border border-border bg-card p-5 text-sm">
           <h4 className="font-display text-2xl font-medium text-primary">Atendimentos</h4>
-          {agendamentos.length === 0 && <p className="mt-3 text-muted-foreground">Nenhum agendamento.</p>}
+          {agendamentos.length === 0 && (
+            <p className="mt-3 text-muted-foreground">Nenhum agendamento.</p>
+          )}
           <ul className="mt-3 divide-y divide-border">
             {agendamentos.map((a) => (
-              <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5">
+              <li
+                key={a.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5"
+              >
                 <div className="min-w-0">
                   <p className="truncate font-medium text-primary">
                     {a.servico_nome} · {ROTULO_TIPO[a.tipo as TipoAtendimento]}
@@ -276,7 +355,12 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
             {CAMPOS.map((c) => (
               <div key={c.k} className="space-y-1.5">
                 <Label htmlFor={`pt-${c.k}`}>{c.rotulo}</Label>
-                <Input id={`pt-${c.k}`} maxLength={200} value={form[c.k]} onChange={(e) => setForm((f) => ({ ...f, [c.k]: e.target.value }))} />
+                <Input
+                  id={`pt-${c.k}`}
+                  maxLength={200}
+                  value={form[c.k]}
+                  onChange={(e) => setForm((f) => ({ ...f, [c.k]: e.target.value }))}
+                />
               </div>
             ))}
             <div className="space-y-1.5">
@@ -300,7 +384,12 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pt-notas">Observações privadas</Label>
-            <Textarea id="pt-notas" maxLength={2000} value={notas} onChange={(e) => setNotas(e.target.value)} />
+            <Textarea
+              id="pt-notas"
+              maxLength={2000}
+              value={notas}
+              onChange={(e) => setNotas(e.target.value)}
+            />
           </div>
           <Button type="submit" className="rounded-full" disabled={salvar.isPending}>
             {salvar.isPending ? "Salvando…" : "Salvar registro"}
@@ -312,13 +401,22 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
             {registros.map((r) => {
               const ag = r.agendamento_id ? porId.get(r.agendamento_id) : undefined;
               return (
-                <li key={r.id} className="rounded-xl border border-border bg-background/60 p-4 text-sm">
+                <li
+                  key={r.id}
+                  className="rounded-xl border border-border bg-background/60 p-4 text-sm"
+                >
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                     <p className="font-medium text-primary">
                       {formatData(r.created_at, "curta")}
                       {ag ? ` · ${ag.servico_nome} em ${formatData(ag.inicio, "curta")}` : ""}
                     </p>
-                    <Button variant="ghost" size="icon-sm" aria-label="Remover registro" disabled={remover.isPending} onClick={() => remover.mutate(r.id)}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Remover registro"
+                      disabled={remover.isPending}
+                      onClick={() => remover.mutate(r.id)}
+                    >
                       <Trash2 className="text-destructive" />
                     </Button>
                   </div>
@@ -330,7 +428,11 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                       </div>
                     ))}
                   </dl>
-                  {r.notas_privadas && <p className="mt-2 whitespace-pre-wrap text-foreground/85">{r.notas_privadas}</p>}
+                  {r.notas_privadas && (
+                    <p className="mt-2 whitespace-pre-wrap text-foreground/85">
+                      {r.notas_privadas}
+                    </p>
+                  )}
                 </li>
               );
             })}

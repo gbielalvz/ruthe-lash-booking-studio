@@ -10,6 +10,7 @@ import { PixTab } from "@/components/admin/PixTab";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { useIsAdmin } from "@/hooks/use-admin";
+import { STUDIO } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
 const ABAS = [
@@ -38,10 +39,13 @@ export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
       { title: "Painel da Ruthe | Ruthe Cristina — Lash Design" },
-      { name: "description", content: "Painel administrativo do Studio Ruthe Cristina." },
+      { name: "description", content: "Painel administrativo de Ruthe Cristina — Lash Design." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Painel da Ruthe" },
-      { property: "og:description", content: "Painel administrativo do Studio Ruthe Cristina." },
+      { property: "og:title", content: "Painel da Ruthe | Ruthe Cristina — Lash Design" },
+      {
+        property: "og:description",
+        content: "Painel administrativo de Ruthe Cristina — Lash Design.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -54,11 +58,20 @@ function Admin() {
   const { aba = "agenda", cliente } = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  if (carregando) return <PageShell fab={false}><Carregando /></PageShell>;
+  if (carregando)
+    return (
+      <PageShell fab={false}>
+        <Carregando />
+      </PageShell>
+    );
   if (!session) {
     return (
       <PageShell fab={false}>
-        <PedirLogin callbackURL="/admin" titulo="Painel da Ruthe" texto="Área exclusiva da administradora do estúdio. Entre com a sua conta." />
+        <PedirLogin
+          callbackURL="/admin"
+          titulo="Painel da Ruthe"
+          texto="Área exclusiva da administradora do estúdio. Entre com a sua conta."
+        />
       </PageShell>
     );
   }
@@ -69,7 +82,9 @@ function Admin() {
           <ShieldAlert className="mx-auto h-10 w-10 text-gold" />
           <h1 className="mt-3 text-4xl font-medium text-primary">Acesso restrito</h1>
           <p className="mt-3 text-sm text-muted-foreground">
-            {erro ? "Não foi possível verificar sua permissão agora. Tente novamente em instantes." : "Esta área é exclusiva da Ruthe Cristina."}
+            {erro
+              ? "Não foi possível verificar sua permissão agora. Tente novamente em instantes."
+              : "Esta área é exclusiva da Ruthe Cristina."}
           </p>
           <Button asChild className="mt-6 rounded-full">
             <Link to="/minha-conta">Ir para minha conta</Link>
@@ -83,9 +98,12 @@ function Admin() {
     <PageShell fab={false}>
       <div className="bg-silk">
         <div className="mx-auto max-w-6xl px-4 pb-0 pt-8 sm:px-6">
-          <p className="text-xs font-medium uppercase tracking-[0.35em] text-gold-deep">Painel administrativo</p>
-          <h1 className="mt-1 text-4xl font-medium text-primary sm:text-5xl">Studio Ruthe Cristina</h1>
-          <nav aria-label="Seções do painel" className="-mx-4 mt-6 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <h1 className="text-4xl font-medium text-primary sm:text-5xl">Painel da Ruthe</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{STUDIO.marca}</p>
+          <nav
+            aria-label="Seções do painel"
+            className="-mx-4 mt-6 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+          >
             {ABAS.map((a) => (
               <Link
                 key={a.id}
@@ -94,7 +112,9 @@ function Admin() {
                 aria-current={aba === a.id ? "page" : undefined}
                 className={cn(
                   "shrink-0 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-medium",
-                  aba === a.id ? "border-border bg-background text-primary" : "border-transparent text-muted-foreground hover:text-primary",
+                  aba === a.id
+                    ? "border-border bg-background text-primary"
+                    : "border-transparent text-muted-foreground hover:text-primary",
                 )}
               >
                 {a.rotulo}
@@ -110,7 +130,12 @@ function Admin() {
         {aba === "clientes" && (
           <ClientesTab
             clienteId={cliente}
-            onSelecionar={(id) => void navigate({ to: ".", search: { aba: "clientes", ...(id ? { cliente: id } : {}) } })}
+            onSelecionar={(id) =>
+              void navigate({
+                to: ".",
+                search: { aba: "clientes", ...(id ? { cliente: id } : {}) },
+              })
+            }
           />
         )}
         {aba === "catalogo" && <CatalogoTab />}

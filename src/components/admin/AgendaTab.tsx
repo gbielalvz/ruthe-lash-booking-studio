@@ -26,6 +26,7 @@ import {
   type CorFio,
   diaDaSemana,
   formatBRL,
+  formatData,
   formatDataDia,
   formatHora,
   hojeSP,
@@ -75,11 +76,20 @@ export function AgendaTab() {
   });
 
   const atualizar = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: TablesUpdate<"agendamentos">; mensagem: string }) => {
+    mutationFn: async ({
+      id,
+      patch,
+    }: {
+      id: string;
+      patch: TablesUpdate<"agendamentos">;
+      mensagem: string;
+    }) => {
       const { error } = await supabase.from("agendamentos").update(patch).eq("id", id);
       if (error) {
         throw new Error(
-          error.code === "23P01" ? "Este horário já foi ocupado por outro agendamento." : error.message,
+          error.code === "23P01"
+            ? "Este horário já foi ocupado por outro agendamento."
+            : error.message,
         );
       }
     },
@@ -99,9 +109,21 @@ export function AgendaTab() {
     atualizar.mutate({
       id: a.id,
       mensagem: "Sinal confirmado. Horário garantido para a cliente.",
-      patch: { status: "confirmado", sinal_pago: true, sinal_confirmado_em: agora, expira_em: null, motivo_cancelamento: null, cancelado_em: null },
+      patch: {
+        status: "confirmado",
+        sinal_pago: true,
+        sinal_confirmado_em: agora,
+        expira_em: null,
+        motivo_cancelamento: null,
+        cancelado_em: null,
+      },
     });
-  const concluir = (a: AgendamentoAdmin) => atualizar.mutate({ id: a.id, mensagem: "Atendimento concluído.", patch: { status: "concluido" } });
+  const concluir = (a: AgendamentoAdmin) =>
+    atualizar.mutate({
+      id: a.id,
+      mensagem: "Atendimento concluído.",
+      patch: { status: "concluido" },
+    });
   const falta = (a: AgendamentoAdmin) =>
     atualizar.mutate({
       id: a.id,
@@ -116,13 +138,22 @@ export function AgendaTab() {
       ? formatDataDia(ref)
       : visao === "semana"
         ? `${formatDataDia(de, "curta")} a ${formatDataDia(ate, "curta")}`
-        : new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${de}T12:00:00Z`));
-  const podeCredito = !!cancelando && cancelando.sinal_pago && cancelando.credito_origem_id === null;
+        : new Intl.DateTimeFormat("pt-BR", {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          }).format(new Date(`${de}T12:00:00Z`));
+  const podeCredito =
+    !!cancelando && cancelando.sinal_pago && cancelando.credito_origem_id === null;
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <div role="tablist" aria-label="Visão da agenda" className="inline-flex rounded-full border border-border bg-card p-1">
+        <div
+          role="tablist"
+          aria-label="Visão da agenda"
+          className="inline-flex rounded-full border border-border bg-card p-1"
+        >
           {(["hoje", "semana", "mes"] as const).map((v) => (
             <button
               key={v}
@@ -135,7 +166,9 @@ export function AgendaTab() {
               }}
               className={cn(
                 "rounded-full px-4 py-1.5 text-sm font-medium",
-                visao === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-primary",
+                visao === v
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-primary",
               )}
             >
               {v === "hoje" ? "Hoje" : v === "semana" ? "Semana" : "Mês"}
@@ -143,16 +176,32 @@ export function AgendaTab() {
           ))}
         </div>
         <div className="flex min-w-0 items-center justify-center gap-2">
-          <Button variant="outline" size="icon-sm" aria-label="Período anterior" onClick={() => setRef((r) => mover(visao, r, -1))}>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Período anterior"
+            onClick={() => setRef((r) => mover(visao, r, -1))}
+          >
             <ChevronLeft />
           </Button>
-          <p className="min-w-0 truncate text-center font-display text-xl font-semibold first-letter:uppercase text-primary">{titulo}</p>
-          <Button variant="outline" size="icon-sm" aria-label="Próximo período" onClick={() => setRef((r) => mover(visao, r, 1))}>
+          <p className="min-w-0 truncate text-center font-display text-xl font-semibold first-letter:uppercase text-primary">
+            {titulo}
+          </p>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Próximo período"
+            onClick={() => setRef((r) => mover(visao, r, 1))}
+          >
             <ChevronRight />
           </Button>
         </div>
         <div className="flex items-center gap-2">
-          <Checkbox id="ver-cancelados" checked={mostrarCancelados} onCheckedChange={(v) => setMostrarCancelados(v === true)} />
+          <Checkbox
+            id="ver-cancelados"
+            checked={mostrarCancelados}
+            onCheckedChange={(v) => setMostrarCancelados(v === true)}
+          />
           <Label htmlFor="ver-cancelados" className="text-sm font-normal">
             Mostrar cancelados
           </Label>
@@ -176,7 +225,11 @@ export function AgendaTab() {
 
       {dias.map((dia) => (
         <section key={dia}>
-          {visao !== "hoje" && <h3 className="mb-2 text-xl font-semibold first-letter:uppercase text-primary">{formatDataDia(dia)}</h3>}
+          {visao !== "hoje" && (
+            <h3 className="mb-2 text-xl font-semibold first-letter:uppercase text-primary">
+              {formatDataDia(dia)}
+            </h3>
+          )}
           <ul className="space-y-3">
             {lista
               .filter((a) => a.data === dia)
@@ -184,15 +237,28 @@ export function AgendaTab() {
                 const zap = a.cliente ? telefoneParaWhatsApp(a.cliente.telefone) : null;
                 const expirado = a.status === "cancelado" && a.motivo_cancelamento === "expirado";
                 return (
-                  <li key={a.id} className={cn("rounded-2xl border bg-card p-4", a.possuiAlerta ? "border-destructive/50" : "border-border", a.status === "cancelado" && "opacity-70")}>
+                  <li
+                    key={a.id}
+                    className={cn(
+                      "rounded-2xl border bg-card p-4",
+                      a.possuiAlerta ? "border-destructive/50" : "border-border",
+                      a.status === "cancelado" && "opacity-70",
+                    )}
+                  >
                     <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
                       <div className="text-center">
-                        <p className="font-display text-2xl font-semibold tabular-nums text-primary">{formatHora(a.inicio)}</p>
-                        <p className="text-xs tabular-nums text-muted-foreground">até {formatHora(a.fim)}</p>
+                        <p className="font-display text-2xl font-semibold tabular-nums text-primary">
+                          {formatHora(a.inicio)}
+                        </p>
+                        <p className="text-xs tabular-nums text-muted-foreground">
+                          até {formatHora(a.fim)}
+                        </p>
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="min-w-0 truncate font-semibold text-primary">{a.cliente?.nome || "Cliente sem nome"}</p>
+                          <p className="min-w-0 truncate font-semibold text-primary">
+                            {a.cliente?.nome || "Cliente sem nome"}
+                          </p>
                           <StatusBadge agendamento={a} />
                           {a.possuiAlerta && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground">
@@ -206,34 +272,74 @@ export function AgendaTab() {
                           {a.mimo_incluso ? ` · Mimo: ${a.mimo_incluso}` : ""}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          Total {formatBRL(Number(a.preco_total))} · sinal {formatBRL(Number(a.valor_sinal))}{" "}
-                          {a.credito_origem_id ? "(crédito)" : a.sinal_pago ? "(pago)" : "(aguardando)"} · receber no dia{" "}
-                          {formatBRL(restanteNoEstudio(Number(a.preco_total), Number(a.valor_sinal)))}
+                          Total {formatBRL(Number(a.preco_total))} · sinal{" "}
+                          {formatBRL(Number(a.valor_sinal))}{" "}
+                          {a.credito_origem_id
+                            ? "(crédito)"
+                            : a.sinal_pago
+                              ? "(pago)"
+                              : "(aguardando)"}{" "}
+                          · receber no dia{" "}
+                          {formatBRL(
+                            restanteNoEstudio(Number(a.preco_total), Number(a.valor_sinal)),
+                          )}
                         </p>
                         {a.status === "pendente" && a.expira_em && (
-                          <p className="text-xs text-gold-deep">Reserva expira às {formatHora(a.expira_em)} se o sinal não for confirmado.</p>
+                          <p className="text-xs text-gold-deep">
+                            Reserva expira às {formatHora(a.expira_em)} se o sinal não for
+                            confirmado.
+                          </p>
                         )}
                         {a.credito_disponivel && a.credito_expira_em && (
-                          <p className="text-xs text-gold-deep">Cliente com crédito do sinal até {formatDataDia(a.credito_expira_em.slice(0, 10), "curta")}.</p>
+                          <p className="text-xs text-gold-deep">
+                            Cliente com crédito do sinal até{" "}
+                            {formatData(a.credito_expira_em, "curta")}.
+                          </p>
                         )}
-                        {a.observacao_cliente && <p className="mt-1 text-sm italic text-muted-foreground">“{a.observacao_cliente}”</p>}
+                        {a.observacao_cliente && (
+                          <p className="mt-1 text-sm italic text-muted-foreground">
+                            “{a.observacao_cliente}”
+                          </p>
+                        )}
                         <div className="mt-3 flex flex-wrap gap-2">
                           {a.status === "pendente" && (
-                            <Button size="sm" className="rounded-full" disabled={atualizar.isPending} onClick={() => confirmar(a)}>
+                            <Button
+                              size="sm"
+                              className="rounded-full"
+                              disabled={atualizar.isPending}
+                              onClick={() => confirmar(a)}
+                            >
                               Confirmar
                             </Button>
                           )}
                           {expirado && (
-                            <Button size="sm" variant="outline" className="rounded-full" disabled={atualizar.isPending} onClick={() => confirmar(a)}>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="rounded-full"
+                              disabled={atualizar.isPending}
+                              onClick={() => confirmar(a)}
+                            >
                               Recebi o sinal: reativar e confirmar
                             </Button>
                           )}
                           {a.status === "confirmado" && (
                             <>
-                              <Button size="sm" className="rounded-full" disabled={atualizar.isPending} onClick={() => concluir(a)}>
+                              <Button
+                                size="sm"
+                                className="rounded-full"
+                                disabled={atualizar.isPending}
+                                onClick={() => concluir(a)}
+                              >
                                 Concluir
                               </Button>
-                              <Button size="sm" variant="outline" className="rounded-full" disabled={atualizar.isPending} onClick={() => falta(a)}>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="rounded-full"
+                                disabled={atualizar.isPending}
+                                onClick={() => falta(a)}
+                              >
                                 Registrar falta
                               </Button>
                             </>
@@ -276,16 +382,25 @@ export function AgendaTab() {
       <AlertDialog open={cancelando !== null} onOpenChange={(o) => !o && setCancelando(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display text-2xl">Cancelar este agendamento?</AlertDialogTitle>
+            <AlertDialogTitle className="font-display text-2xl">
+              Cancelar este agendamento?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              O horário volta a ficar disponível no site. O registro continua no histórico da cliente.
+              O horário volta a ficar disponível no site. O registro continua no histórico da
+              cliente.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {podeCredito && cancelando && (
             <div className="flex items-start gap-3 rounded-xl bg-secondary p-3">
-              <Checkbox id="gerar-credito" checked={gerarCredito} onCheckedChange={(v) => setGerarCredito(v === true)} className="mt-0.5" />
+              <Checkbox
+                id="gerar-credito"
+                checked={gerarCredito}
+                onCheckedChange={(v) => setGerarCredito(v === true)}
+                className="mt-0.5"
+              />
               <Label htmlFor="gerar-credito" className="text-sm font-normal leading-relaxed">
-                Manter o sinal de {formatBRL(Number(cancelando.valor_sinal))} como crédito para a cliente remarcar uma vez em até 30 dias.
+                Manter o sinal de {formatBRL(Number(cancelando.valor_sinal))} como crédito para a
+                cliente remarcar uma vez em até 30 dias.
               </Label>
             </div>
           )}
@@ -303,7 +418,9 @@ export function AgendaTab() {
                     motivo_cancelamento: "estudio",
                     cancelado_em: new Date().toISOString(),
                     credito_disponivel: credito,
-                    credito_expira_em: credito ? new Date(Date.now() + 30 * 86_400_000).toISOString() : null,
+                    credito_expira_em: credito
+                      ? new Date(Date.now() + 30 * 86_400_000).toISOString()
+                      : null,
                   },
                 });
                 setCancelando(null);

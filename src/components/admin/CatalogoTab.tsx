@@ -14,6 +14,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { enviarFoto, type GaleriaRow, type ServicoRow } from "@/lib/admin";
 import { calcularSinal, formatBRL, formatDuracao } from "@/lib/agenda";
+import { lerPolitica } from "@/lib/politica";
+import { catalogoQuery } from "@/lib/queries";
 
 interface FormServico {
   nome: string;
@@ -39,7 +41,8 @@ function paraForm(s: ServicoRow | null, ordem: number): FormServico {
     preco_manutencao: s?.preco_manutencao == null ? "" : String(Number(s.preco_manutencao)),
     duracao_min: s ? String(s.duracao_min) : "120",
     duracao_exibicao: s?.duracao_exibicao ?? "",
-    duracao_manutencao_min: s?.duracao_manutencao_min == null ? "" : String(s.duracao_manutencao_min),
+    duracao_manutencao_min:
+      s?.duracao_manutencao_min == null ? "" : String(s.duracao_manutencao_min),
     retencao_texto: s?.retencao_texto ?? "",
     tem_cor_marrom: s?.tem_cor_marrom ?? false,
     mimo_incluso: s?.mimo_incluso ?? "",
@@ -57,18 +60,28 @@ function validar(f: FormServico): TablesInsert<"servicos"> {
   const nome = f.nome.trim();
   if (nome.length < 2) throw new Error("Informe o nome do serviço.");
   const preco = numero(f.preco_aplicacao);
-  if (!f.preco_aplicacao.trim() || !Number.isFinite(preco) || preco < 0) throw new Error("Informe o preço da aplicação.");
+  if (!f.preco_aplicacao.trim() || !Number.isFinite(preco) || preco < 0)
+    throw new Error("Informe o preço da aplicação.");
   const dur = Number(f.duracao_min);
   if (!Number.isInteger(dur) || dur < 15 || dur > 600 || dur % 15 !== 0) {
-    throw new Error("A duração na agenda deve ser em minutos, múltipla de 15 (ex.: 30, 90, 120, 210).");
+    throw new Error(
+      "A duração na agenda deve ser em minutos, múltipla de 15 (ex.: 30, 90, 120, 210).",
+    );
   }
   const temPrecoManut = f.preco_manutencao.trim() !== "";
   const temDurManut = f.duracao_manutencao_min.trim() !== "";
-  if (temPrecoManut !== temDurManut) throw new Error("Para oferecer manutenção, preencha o preço e a duração da manutenção (ou deixe os dois vazios).");
+  if (temPrecoManut !== temDurManut)
+    throw new Error(
+      "Para oferecer manutenção, preencha o preço e a duração da manutenção (ou deixe os dois vazios).",
+    );
   const precoManut = temPrecoManut ? numero(f.preco_manutencao) : null;
   const durManut = temDurManut ? Number(f.duracao_manutencao_min) : null;
-  if (precoManut !== null && (!Number.isFinite(precoManut) || precoManut < 0)) throw new Error("Preço de manutenção inválido.");
-  if (durManut !== null && (!Number.isInteger(durManut) || durManut < 15 || durManut > 600 || durManut % 15 !== 0)) {
+  if (precoManut !== null && (!Number.isFinite(precoManut) || precoManut < 0))
+    throw new Error("Preço de manutenção inválido.");
+  if (
+    durManut !== null &&
+    (!Number.isInteger(durManut) || durManut < 15 || durManut > 600 || durManut % 15 !== 0)
+  ) {
     throw new Error("A duração da manutenção deve ser em minutos, múltipla de 15.");
   }
   const ordem = Number(f.ordem);
@@ -95,7 +108,12 @@ export function CatalogoTab() {
   const servicos = useQuery({
     queryKey: ["admin-servicos"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("servicos").select("*").order("ordem").order("nome").limit(200);
+      const { data, error } = await supabase
+        .from("servicos")
+        .select("*")
+        .order("ordem")
+        .order("nome")
+        .limit(200);
       if (error) throw error;
       return data;
     },
@@ -103,13 +121,21 @@ export function CatalogoTab() {
   const galeria = useQuery({
     queryKey: ["admin-galeria"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("galeria").select("*").order("ordem").order("created_at").limit(300);
+      const { data, error } = await supabase
+        .from("galeria")
+        .select("*")
+        .order("ordem")
+        .order("created_at")
+        .limit(300);
       if (error) throw error;
       return data;
     },
   });
   const invalidar = (chave: string) =>
-    Promise.all([queryClient.invalidateQueries({ queryKey: [chave] }), queryClient.invalidateQueries({ queryKey: ["catalogo"] })]);
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [chave] }),
+      queryClient.invalidateQueries({ queryKey: ["catalogo"] }),
+    ]);
 
   return (
     <div className="space-y-12">
@@ -117,14 +143,25 @@ export function CatalogoTab() {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
             <h3 className="text-3xl font-medium text-primary">Serviços</h3>
-            <p className="text-sm text-muted-foreground">Preços, tempos e descrições aparecem no site assim que você salva.</p>
+            <p className="text-sm text-muted-foreground">
+              Preços, tempos e descrições aparecem no site assim que você salva.
+            </p>
           </div>
-          <Button variant="outline" className="rounded-full" onClick={() => setNovo(true)} disabled={novo}>
+          <Button
+            variant="outline"
+            className="rounded-full"
+            onClick={() => setNovo(true)}
+            disabled={novo}
+          >
             <Plus /> Novo serviço
           </Button>
         </div>
         {servicos.isPending && <Carregando />}
-        {servicos.isError && <p role="alert" className="mt-3 text-sm text-destructive">Não foi possível carregar os serviços.</p>}
+        {servicos.isError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            Não foi possível carregar os serviços.
+          </p>
+        )}
         <div className="mt-5 space-y-4">
           {novo && (
             <EditorServico
@@ -138,16 +175,28 @@ export function CatalogoTab() {
             />
           )}
           {servicos.data?.map((s) => (
-            <EditorServico key={s.id} servico={s} ordem={s.ordem} onSalvo={() => invalidar("admin-servicos")} />
+            <EditorServico
+              key={s.id}
+              servico={s}
+              ordem={s.ordem}
+              onSalvo={() => invalidar("admin-servicos")}
+            />
           ))}
         </div>
       </section>
 
       <section>
         <h3 className="text-3xl font-medium text-primary">Galeria de resultados</h3>
-        <p className="text-sm text-muted-foreground">Fotos exibidas na página inicial. Publique apenas imagens de clientes que autorizaram o uso.</p>
+        <p className="text-sm text-muted-foreground">
+          Fotos exibidas na página inicial. Publique apenas imagens de clientes que autorizaram o
+          uso.
+        </p>
         {galeria.isPending && <Carregando />}
-        {galeria.isError && <p role="alert" className="mt-3 text-sm text-destructive">Não foi possível carregar a galeria.</p>}
+        {galeria.isError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            Não foi possível carregar a galeria.
+          </p>
+        )}
         <Galeria fotos={galeria.data ?? []} onMudou={() => invalidar("admin-galeria")} />
       </section>
     </div>
@@ -169,7 +218,8 @@ function EditorServico({
   const [aberto, setAberto] = useState(servico === null);
   const arquivo = useRef<HTMLInputElement>(null);
   const id = servico?.id ?? "novo";
-  const set = <K extends keyof FormServico>(k: K, v: FormServico[K]) => setF((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof FormServico>(k: K, v: FormServico[K]) =>
+    setF((p) => ({ ...p, [k]: v }));
 
   const salvar = useMutation({
     mutationFn: async () => {
@@ -195,6 +245,7 @@ function EditorServico({
     onError: (e) => toast.error(e.message),
   });
 
+  const { percentual } = lerPolitica(useQuery(catalogoQuery).data?.config);
   const precoNum = numero(f.preco_aplicacao);
   const durNum = Number(f.duracao_min);
 
@@ -210,14 +261,20 @@ function EditorServico({
           <FotoServico servico={{ foto_url: f.foto_url, nome: "" }} />
         </span>
         <span className="min-w-0">
-          <span className="block truncate font-display text-2xl font-semibold text-primary">{f.nome || "Novo serviço"}</span>
+          <span className="block truncate font-display text-2xl font-semibold text-primary">
+            {f.nome || "Novo serviço"}
+          </span>
           <span className="block truncate text-sm text-muted-foreground">
             {Number.isFinite(precoNum) && f.preco_aplicacao ? formatBRL(precoNum) : "—"}
             {Number.isInteger(durNum) && durNum > 0 ? ` · ${formatDuracao(durNum)} na agenda` : ""}
-            {Number.isFinite(precoNum) && f.preco_aplicacao ? ` · sinal ${formatBRL(calcularSinal(precoNum))}` : ""}
+            {Number.isFinite(precoNum) && f.preco_aplicacao
+              ? ` · sinal ${formatBRL(calcularSinal(precoNum, percentual))}`
+              : ""}
           </span>
         </span>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${f.ativo ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${f.ativo ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
+        >
           {f.ativo ? "Ativo" : "Pausado"}
         </span>
       </button>
@@ -232,43 +289,114 @@ function EditorServico({
         >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Campo id={`${id}-nome`} rotulo="Nome" className="sm:col-span-2">
-              <Input id={`${id}-nome`} maxLength={80} value={f.nome} onChange={(e) => set("nome", e.target.value)} />
+              <Input
+                id={`${id}-nome`}
+                maxLength={80}
+                value={f.nome}
+                onChange={(e) => set("nome", e.target.value)}
+              />
             </Campo>
             <Campo id={`${id}-preco`} rotulo="Preço da aplicação (R$)">
-              <Input id={`${id}-preco`} inputMode="decimal" value={f.preco_aplicacao} onChange={(e) => set("preco_aplicacao", e.target.value)} />
+              <Input
+                id={`${id}-preco`}
+                inputMode="decimal"
+                value={f.preco_aplicacao}
+                onChange={(e) => set("preco_aplicacao", e.target.value)}
+              />
             </Campo>
-            <Campo id={`${id}-dur`} rotulo="Tempo na agenda (min)" ajuda="Usado para reservar o horário.">
-              <Input id={`${id}-dur`} inputMode="numeric" value={f.duracao_min} onChange={(e) => set("duracao_min", e.target.value)} />
+            <Campo
+              id={`${id}-dur`}
+              rotulo="Tempo na agenda (min)"
+              ajuda="Usado para reservar o horário."
+            >
+              <Input
+                id={`${id}-dur`}
+                inputMode="numeric"
+                value={f.duracao_min}
+                onChange={(e) => set("duracao_min", e.target.value)}
+              />
             </Campo>
-            <Campo id={`${id}-durtxt`} rotulo="Tempo exibido no site" ajuda="Opcional. Ex.: 2h30 a 3h30.">
-              <Input id={`${id}-durtxt`} maxLength={40} value={f.duracao_exibicao} onChange={(e) => set("duracao_exibicao", e.target.value)} />
+            <Campo
+              id={`${id}-durtxt`}
+              rotulo="Tempo exibido no site"
+              ajuda="Opcional. Ex.: 2h30 a 3h30."
+            >
+              <Input
+                id={`${id}-durtxt`}
+                maxLength={40}
+                value={f.duracao_exibicao}
+                onChange={(e) => set("duracao_exibicao", e.target.value)}
+              />
             </Campo>
-            <Campo id={`${id}-pm`} rotulo="Preço da manutenção (R$)" ajuda="Vazio = sem manutenção.">
-              <Input id={`${id}-pm`} inputMode="decimal" value={f.preco_manutencao} onChange={(e) => set("preco_manutencao", e.target.value)} />
+            <Campo
+              id={`${id}-pm`}
+              rotulo="Preço da manutenção (R$)"
+              ajuda="Vazio = sem manutenção."
+            >
+              <Input
+                id={`${id}-pm`}
+                inputMode="decimal"
+                value={f.preco_manutencao}
+                onChange={(e) => set("preco_manutencao", e.target.value)}
+              />
             </Campo>
             <Campo id={`${id}-dm`} rotulo="Tempo da manutenção (min)">
-              <Input id={`${id}-dm`} inputMode="numeric" value={f.duracao_manutencao_min} onChange={(e) => set("duracao_manutencao_min", e.target.value)} />
+              <Input
+                id={`${id}-dm`}
+                inputMode="numeric"
+                value={f.duracao_manutencao_min}
+                onChange={(e) => set("duracao_manutencao_min", e.target.value)}
+              />
             </Campo>
             <Campo id={`${id}-ret`} rotulo="Retenção / duração">
-              <Input id={`${id}-ret`} maxLength={80} value={f.retencao_texto} onChange={(e) => set("retencao_texto", e.target.value)} />
+              <Input
+                id={`${id}-ret`}
+                maxLength={80}
+                value={f.retencao_texto}
+                onChange={(e) => set("retencao_texto", e.target.value)}
+              />
             </Campo>
             <Campo id={`${id}-mimo`} rotulo="Brinde incluso" ajuda="Opcional. Ex.: Spa Labial.">
-              <Input id={`${id}-mimo`} maxLength={60} value={f.mimo_incluso} onChange={(e) => set("mimo_incluso", e.target.value)} />
+              <Input
+                id={`${id}-mimo`}
+                maxLength={60}
+                value={f.mimo_incluso}
+                onChange={(e) => set("mimo_incluso", e.target.value)}
+              />
             </Campo>
             <Campo id={`${id}-ordem`} rotulo="Ordem no site">
-              <Input id={`${id}-ordem`} inputMode="numeric" value={f.ordem} onChange={(e) => set("ordem", e.target.value)} />
+              <Input
+                id={`${id}-ordem`}
+                inputMode="numeric"
+                value={f.ordem}
+                onChange={(e) => set("ordem", e.target.value)}
+              />
             </Campo>
           </div>
           <Campo id={`${id}-desc`} rotulo="Descrição">
-            <Textarea id={`${id}-desc`} maxLength={600} rows={3} value={f.descricao} onChange={(e) => set("descricao", e.target.value)} />
+            <Textarea
+              id={`${id}-desc`}
+              maxLength={600}
+              rows={3}
+              value={f.descricao}
+              onChange={(e) => set("descricao", e.target.value)}
+            />
           </Campo>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <div className="flex items-center gap-2">
-              <Switch id={`${id}-cor`} checked={f.tem_cor_marrom} onCheckedChange={(v) => set("tem_cor_marrom", v)} />
+              <Switch
+                id={`${id}-cor`}
+                checked={f.tem_cor_marrom}
+                onCheckedChange={(v) => set("tem_cor_marrom", v)}
+              />
               <Label htmlFor={`${id}-cor`}>Oferece fios preto ou marrom</Label>
             </div>
             <div className="flex items-center gap-2">
-              <Switch id={`${id}-ativo`} checked={f.ativo} onCheckedChange={(v) => set("ativo", v)} />
+              <Switch
+                id={`${id}-ativo`}
+                checked={f.ativo}
+                onCheckedChange={(v) => set("ativo", v)}
+              />
               <Label htmlFor={`${id}-ativo`}>Visível no site</Label>
             </div>
             <input
@@ -283,8 +411,16 @@ function EditorServico({
                 e.target.value = "";
               }}
             />
-            <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={foto.isPending} onClick={() => arquivo.current?.click()}>
-              <ImagePlus /> {foto.isPending ? "Enviando…" : f.foto_url ? "Trocar foto" : "Enviar foto"}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+              disabled={foto.isPending}
+              onClick={() => arquivo.current?.click()}
+            >
+              <ImagePlus />{" "}
+              {foto.isPending ? "Enviando…" : f.foto_url ? "Trocar foto" : "Enviar foto"}
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -303,7 +439,19 @@ function EditorServico({
   );
 }
 
-function Campo({ id, rotulo, ajuda, className, children }: { id: string; rotulo: string; ajuda?: string; className?: string; children: React.ReactNode }) {
+function Campo({
+  id,
+  rotulo,
+  ajuda,
+  className,
+  children,
+}: {
+  id: string;
+  rotulo: string;
+  ajuda?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className={`space-y-1.5 ${className ?? ""}`}>
       <Label htmlFor={id}>{rotulo}</Label>
@@ -351,7 +499,9 @@ function Galeria({ fotos, onMudou }: { fotos: GaleriaRow[]; onMudou: () => Promi
       // Apaga também o arquivo enviado pelo painel (fotos originais do catálogo ficam fora deste armazenamento).
       const prefixo = "/api/public/foto/";
       if (f.imagem_url.startsWith(prefixo)) {
-        const { error: erroArquivo } = await supabase.storage.from("catalogo").remove([f.imagem_url.slice(prefixo.length)]);
+        const { error: erroArquivo } = await supabase.storage
+          .from("catalogo")
+          .remove([f.imagem_url.slice(prefixo.length)]);
         if (erroArquivo) console.error("Não foi possível apagar o arquivo da foto", erroArquivo);
       }
     },
@@ -367,7 +517,13 @@ function Galeria({ fotos, onMudou }: { fotos: GaleriaRow[]; onMudou: () => Promi
       <div className="grid grid-cols-1 items-end gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-1.5">
           <Label htmlFor="galeria-titulo">Legenda da nova foto (opcional)</Label>
-          <Input id="galeria-titulo" maxLength={80} placeholder="Ex.: Volume Brasileiro" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+          <Input
+            id="galeria-titulo"
+            maxLength={80}
+            placeholder="Ex.: Volume Brasileiro"
+            value={titulo}
+            onChange={(e) => setTitulo(e.target.value)}
+          />
         </div>
         <input
           ref={arquivo}
@@ -381,24 +537,46 @@ function Galeria({ fotos, onMudou }: { fotos: GaleriaRow[]; onMudou: () => Promi
             e.target.value = "";
           }}
         />
-        <Button className="rounded-full" disabled={adicionar.isPending} onClick={() => arquivo.current?.click()}>
+        <Button
+          className="rounded-full"
+          disabled={adicionar.isPending}
+          onClick={() => arquivo.current?.click()}
+        >
           <ImagePlus /> {adicionar.isPending ? "Enviando…" : "Adicionar foto"}
         </Button>
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {fotos.map((f) => (
           <li key={f.id} className="overflow-hidden rounded-2xl border border-border bg-card">
-            <img src={f.imagem_url} alt={f.titulo || "Foto da galeria"} loading="lazy" className={`aspect-square w-full object-cover ${f.ativo ? "" : "opacity-40"}`} />
+            <img
+              src={f.imagem_url}
+              alt={f.titulo || "Foto da galeria"}
+              loading="lazy"
+              className={`aspect-square w-full object-cover ${f.ativo ? "" : "opacity-40"}`}
+            />
             <div className="space-y-2 p-3">
-              <p className="truncate text-sm font-medium text-primary">{f.titulo || "Sem legenda"}</p>
+              <p className="truncate text-sm font-medium text-primary">
+                {f.titulo || "Sem legenda"}
+              </p>
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                 <div className="flex items-center gap-2">
-                  <Switch id={`gal-${f.id}`} checked={f.ativo} disabled={alternar.isPending} onCheckedChange={() => alternar.mutate(f)} />
+                  <Switch
+                    id={`gal-${f.id}`}
+                    checked={f.ativo}
+                    disabled={alternar.isPending}
+                    onCheckedChange={() => alternar.mutate(f)}
+                  />
                   <Label htmlFor={`gal-${f.id}`} className="text-xs font-normal">
                     Visível
                   </Label>
                 </div>
-                <Button variant="ghost" size="icon-sm" aria-label={`Remover ${f.titulo || "foto"}`} disabled={remover.isPending} onClick={() => remover.mutate(f)}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remover ${f.titulo || "foto"}`}
+                  disabled={remover.isPending}
+                  onClick={() => remover.mutate(f)}
+                >
                   <Trash2 className="text-destructive" />
                 </Button>
               </div>

@@ -7,7 +7,10 @@ export const INTERVALO_TECNICO_MIN = 15;
 export const PASSO_MIN = 30;
 export const ANTECEDENCIA_MIN_HORAS = 2;
 export const JANELA_AGENDA_DIAS = 90;
+/** Valores de segurança da política do sinal; os oficiais ficam em `configuracoes`. */
 export const PERCENTUAL_SINAL = 25;
+export const PRAZO_PAGAMENTO_MIN = 120;
+export const MAX_PENDENTES = 2;
 export const HORAS_CANCELAMENTO = 24;
 
 export type TipoAtendimento = "aplicacao" | "manutencao";
@@ -36,9 +39,9 @@ export function formatDuracao(min: number): string {
   return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, "0")}`;
 }
 
-/** Sinal para reservar o horário: 25% do valor do atendimento. */
+/** Sinal para reservar o horário: percentual do valor do atendimento, em centavos exatos como no banco. */
 export function calcularSinal(preco: number, percentual: number = PERCENTUAL_SINAL): number {
-  return Math.round(preco * percentual) / 100;
+  return Math.round((Math.round(preco * 100) * percentual) / 100) / 100;
 }
 
 export function restanteNoEstudio(preco: number, sinal: number): number {
@@ -77,7 +80,7 @@ function minutosParaHora(min: number): string {
 /**
  * Horários do dia para um serviço: só entram os horários em que cabem a duração + 15 min de
  * intervalo técnico dentro do expediente; ficam indisponíveis os que se sobrepõem a outro
- * atendimento, a um bloqueio ou que estão a menos de 2 horas de agora.
+ * atendimento, a um bloqueio, que estão a menos de 2 horas de agora ou a mais de 90 dias.
  */
 export function gerarHorarios(opts: {
   data: string;
@@ -89,6 +92,7 @@ export function gerarHorarios(opts: {
   const agora = opts.agora ?? new Date();
   if (!ehDiaDeAtendimento(data)) return [];
   const limite = agora.getTime() + ANTECEDENCIA_MIN_HORAS * 3_600_000;
+  const maximo = agora.getTime() + JANELA_AGENDA_DIAS * 86_400_000;
   const horarios: Horario[] = [];
   for (
     let m = ABERTURA_MIN;
@@ -108,17 +112,42 @@ export function gerarHorarios(opts: {
     horarios.push({
       hora,
       inicioISO: new Date(inicio).toISOString(),
-      disponivel: !conflito && inicio >= limite,
+      disponivel: !conflito && inicio >= limite && inicio <= maximo,
     });
   }
   return horarios;
 }
 
 /**
+ * Ao reagendar, o banco libera o horário antigo antes de reservar o novo. Tira o próprio
+ * atendimento da lista de ocupados para a tela oferecer os mesmos horários que ele aceita.
+ */
+export function semProprioHorario(
+  ocupados: readonly Ocupado[],
+  proprio: { inicio: string; fim_com_intervalo: string } | null,
+): Ocupado[] {
+  if (!proprio) return [...ocupados];
+  const inicio = new Date(proprio.inicio).getTime();
+  const fim = new Date(proprio.fim_com_intervalo).getTime();
+  return ocupados.filter(
+    (o) =>
+      !(
+        o.com_intervalo &&
+        new Date(o.inicio).getTime() === inicio &&
+        new Date(o.fim).getTime() === fim
+      ),
+  );
+}
+
+/**
  * A cliente cancela ou reagenda sozinha com 24h ou mais de antecedência.
  * Enquanto o sinal não foi pago, pode desistir a qualquer momento.
  */
-export function podeCancelarOnline(inicioISO: string, sinalPago: boolean, agora: Date = new Date()): boolean {
+export function podeCancelarOnline(
+  inicioISO: string,
+  sinalPago: boolean,
+  agora: Date = new Date(),
+): boolean {
   if (!sinalPago) return true;
   return new Date(inicioISO).getTime() - agora.getTime() >= HORAS_CANCELAMENTO * 3_600_000;
 }
@@ -134,9 +163,11 @@ export function formatData(iso: string, estilo: "longa" | "curta" = "longa"): st
 }
 
 export function formatHora(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }).format(
-    new Date(iso),
-  );
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: FUSO,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
 }
 
 export function formatDataDia(data: string, estilo: "longa" | "curta" = "longa"): string {
@@ -157,6 +188,8 @@ export function mensagemComprovante(a: {
   cor: CorFio | null;
   inicioISO: string;
   sinal: number;
+  /** Ex.: "25%". */
+  percentual: string;
 }): string {
   const linhas = [
     `Olá, Ruthe! Sou ${a.nome || "cliente do site"} e acabei de agendar pelo site.`,
@@ -164,7 +197,7 @@ export function mensagemComprovante(a: {
     a.cor ? `Cor dos fios: ${ROTULO_COR[a.cor]}` : null,
     `Data: ${formatData(a.inicioISO)}`,
     `Horário: ${formatHora(a.inicioISO)}`,
-    `Sinal (25%): ${formatBRL(a.sinal)} via Pix`,
+    `Sinal (${a.percentual}): ${formatBRL(a.sinal)} via Pix`,
     "Segue o comprovante do pagamento do sinal:",
   ];
   return linhas.filter((l): l is string => l !== null).join("\n");
