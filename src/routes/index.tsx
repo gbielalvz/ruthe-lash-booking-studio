@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Instagram, MapPin, MessageCircle } from "lucide-react";
 
 import markAsset from "@/assets/ruthe_cristina_mark.png.asset.json";
+import { GaleriaLeque } from "@/components/GaleriaLeque";
 import { SeloMonograma } from "@/components/Monograma";
 import { PageShell, SectionTitle } from "@/components/PageShell";
 import { ServicoLinha } from "@/components/ServicoCard";
@@ -187,20 +188,8 @@ function Home() {
           className="mx-auto max-w-6xl scroll-mt-16 px-4 py-20 sm:px-6 md:py-28"
         >
           <SectionTitle title="Galeria" />
-          <div className="mt-12 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-5 md:gap-x-6">
-            {data.galeria.map((f, i) => (
-              <figure key={f.id} className={i === 0 ? "col-span-2 row-span-2" : ""}>
-                <img
-                  src={f.imagem_url}
-                  alt={f.titulo || "Resultado de procedimento"}
-                  loading="lazy"
-                  className="aspect-square w-full rounded-xl bg-secondary object-cover"
-                />
-                {f.titulo && (
-                  <figcaption className="mt-2 text-sm text-muted-foreground">{f.titulo}</figcaption>
-                )}
-              </figure>
-            ))}
+          <div className="mt-6 sm:mt-4">
+            <GaleriaLeque fotos={data.galeria} />
           </div>
         </section>
       )}

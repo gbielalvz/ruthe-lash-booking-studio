@@ -183,3 +183,92 @@
     }
   }
 }
+
+/*
+ * Galeria em leque (src/components/GaleriaLeque.tsx). --posicao é a distância da carta até o centro e
+ * --arraste o quanto o dedo já moveu; a posição na tela sai dos dois. Os tamanhos seguem a largura do
+ * leque: no celular aparecem três cartas, a partir de 48rem aparecem cinco.
+ */
+@layer components {
+  .leque {
+    container-type: inline-size;
+    overflow-x: clip;
+  }
+
+  .leque-palco {
+    --carta: 66cqw;
+    --alcance: 1;
+    --arraste: 0;
+    position: relative;
+    height: calc(var(--carta) * 1.16);
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  @container (min-width: 30rem) {
+    .leque-palco {
+      --carta: 50cqw;
+    }
+  }
+
+  @container (min-width: 48rem) {
+    .leque-palco {
+      --carta: min(24rem, 34.5cqw);
+      --alcance: 2;
+    }
+  }
+
+  .leque-carta {
+    --p: calc(var(--posicao) + var(--arraste));
+    --a: max(var(--p), -1 * var(--p));
+    position: absolute;
+    top: calc(var(--carta) * 0.05);
+    left: calc(50% - var(--carta) / 2);
+    width: var(--carta);
+    cursor: pointer;
+    opacity: clamp(0, (var(--alcance) + 0.6 - var(--a)) * 2.5, 1);
+    transform: translate(calc(var(--p) * (74% - var(--a) * 12%)), calc(var(--a) * var(--a) * 3.5%))
+      rotate(calc(var(--p) * 6deg)) scale(calc(1 - var(--a) * 0.14));
+    transition:
+      transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .leque-carta[data-frente] {
+    cursor: default;
+  }
+
+  .leque-carta[data-volta] {
+    transition-property: opacity;
+  }
+
+  .leque-palco[data-arrastando] .leque-carta {
+    transition: none;
+  }
+
+  /* Fechado: as cartas empilhadas atrás da primeira, até a galeria entrar na tela. */
+  .leque-palco[data-fechado] .leque-carta {
+    transform: translateY(6%) scale(0.92);
+  }
+
+  .leque-moldura {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2xl);
+    background: var(--card);
+    padding: 0.375rem;
+    box-shadow: var(--shadow-soft);
+    translate: calc(var(--empurrao) * 5%) 0;
+    transition: translate 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .leque-carta[data-erguida] .leque-moldura {
+    translate: 0 -3.5%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .leque-carta,
+    .leque-moldura {
+      transition: none;
+    }
+  }
+}
