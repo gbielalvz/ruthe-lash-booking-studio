@@ -476,6 +476,14 @@ export type Database = {
         }
         Returns: string
       }
+      dados_pix: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          chave_pix: string
+          favorecido: string
+          tipo_chave_pix: string
+        }[]
+      }
       expirar_pendentes: {
         Args: Record<PropertyKey, never>
         Returns: undefined
