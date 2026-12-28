@@ -234,8 +234,19 @@
       opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .leque-carta[data-frente] {
+  .leque-carta[data-distancia="0"] {
     cursor: default;
+  }
+
+  /* As cartas escondidas não recebem clique nem mouse. */
+  .leque-carta:not([data-distancia="0"], [data-distancia="1"]) {
+    pointer-events: none;
+  }
+
+  @container (min-width: 48rem) {
+    .leque-carta[data-distancia="2"]:not([data-distancia="0"], [data-distancia="1"]) {
+      pointer-events: auto;
+    }
   }
 
   .leque-carta[data-volta] {

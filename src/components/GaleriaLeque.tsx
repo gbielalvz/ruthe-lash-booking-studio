@@ -37,18 +37,16 @@ export function GaleriaLeque({ fotos }: { fotos: FotoGaleria[] }) {
   const [sobMouse, setSobMouse] = useState<number | null>(null);
   const centro = Math.min(giro.centro, Math.max(total - 1, 0));
 
-  const passar = (passo: 1 | -1, alvo = -1) => {
-    const destino = vizinho(centro, passo, total);
-    if (destino !== null) setGiro({ centro: destino, antes: centro, alvo });
-  };
-
   // Uma foto distante vem de carta em carta: assim ninguém cruza o leque pela frente.
-  const falta = giro.alvo < 0 ? 0 : posicaoNoLeque(giro.alvo, centro, total);
+  const falta = giro.alvo < 0 || giro.alvo >= total ? 0 : posicaoNoLeque(giro.alvo, centro, total);
   useEffect(() => {
-    if (falta === 0 || giro.alvo >= total) return;
-    const espera = setTimeout(() => passar(falta > 0 ? 1 : -1, giro.alvo), ESPERA_PASSO_MS);
+    if (falta === 0) return;
+    const espera = setTimeout(() => {
+      const destino = vizinho(centro, falta > 0 ? 1 : -1, total);
+      if (destino !== null) setGiro((g) => ({ ...g, centro: destino, antes: centro }));
+    }, ESPERA_PASSO_MS);
     return () => clearTimeout(espera);
-  });
+  }, [falta, centro, total]);
 
   // O leque já vem aberto do servidor. Só fecha para abrir de novo se ainda estiver fora da tela.
   useEffect(() => {
@@ -63,7 +61,7 @@ export function GaleriaLeque({ fotos }: { fotos: FotoGaleria[] }) {
         delete el.dataset["fechado"];
         observador.disconnect();
       },
-      { threshold: 0.35 },
+      { threshold: 0.2 },
     );
     observador.observe(el);
     return () => {
@@ -77,9 +75,12 @@ export function GaleriaLeque({ fotos }: { fotos: FotoGaleria[] }) {
 
   const anterior = vizinho(centro, -1, total);
   const proxima = vizinho(centro, 1, total);
-  const girar = (passo: 1 | -1, alvo?: number) => {
+  const girar = (passo: 1 | -1, alvo = -1) => {
+    const destino = vizinho(centro, passo, total);
+    if (destino === null) return;
+    delete palco.current?.dataset["fechado"];
     setSobMouse(null);
-    passar(passo, alvo);
+    setGiro({ centro: destino, antes: centro, alvo });
   };
 
   const aoTeclar = (e: KeyboardEvent) => {
@@ -147,7 +148,7 @@ export function GaleriaLeque({ fotos }: { fotos: FotoGaleria[] }) {
                 key={f.id}
                 className="leque-carta"
                 aria-hidden={posicao !== 0}
-                data-frente={posicao === 0 || undefined}
+                data-distancia={Math.abs(posicao)}
                 data-volta={deuAVolta || undefined}
                 data-erguida={posicao === sobMouse || undefined}
                 style={
