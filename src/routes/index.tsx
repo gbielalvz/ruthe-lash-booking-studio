@@ -2,12 +2,13 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Instagram, MapPin, MessageCircle } from "lucide-react";
 
+import fotoRuthe from "@/assets/ruthe-cristina.jpg";
 import markAsset from "@/assets/ruthe_cristina_mark.png.asset.json";
 import { GaleriaLeque } from "@/components/GaleriaLeque";
-import { SeloMonograma } from "@/components/Monograma";
 import { PageShell, SectionTitle } from "@/components/PageShell";
 import { ServicoLinha } from "@/components/ServicoCard";
 import { Button } from "@/components/ui/button";
+import { useRevelar } from "@/hooks/use-revelar";
 import { lerPolitica, type PoliticaExibicao } from "@/lib/politica";
 import { catalogoQuery } from "@/lib/queries";
 import { linkWhatsApp, STUDIO } from "@/lib/studio";
@@ -80,18 +81,19 @@ function regrasDoSinal(p: PoliticaExibicao) {
 function Home() {
   const { data } = useSuspenseQuery(catalogoQuery);
   const politica = lerPolitica(data.config);
+  useRevelar();
 
   return (
     <PageShell>
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-10 sm:px-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-16 md:pb-24 md:pt-14">
         <div>
-          <h1 className="text-5xl font-medium leading-[1.04] text-primary sm:text-6xl lg:text-[5.25rem]">
+          <h1 className="entrada text-5xl font-medium leading-[1.04] text-primary sm:text-6xl lg:text-[5.25rem]">
             {STUDIO.slogan}
           </h1>
-          <p className="mt-6 max-w-lg text-balance text-lg leading-relaxed text-muted-foreground">
+          <p className="entrada mt-6 max-w-lg text-balance text-lg leading-relaxed text-muted-foreground">
             {STUDIO.subtitulo}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="entrada mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg" className="rounded-full">
               <Link to="/agendar">Agendar meu horário</Link>
             </Button>
@@ -106,13 +108,13 @@ function Home() {
           </div>
         </div>
 
-        <div className="mx-auto aspect-[4/5] w-full max-w-72 rounded-t-full border border-gold/60 bg-card p-2 md:max-w-none">
+        <div className="entrada-arco mx-auto aspect-[4/5] w-full max-w-72 rounded-t-full border border-gold/60 bg-card p-2 md:max-w-none">
           <div className="flex h-full w-full items-center justify-center rounded-t-full bg-gold-soft/45">
             <img
               src={markAsset.url}
               alt="Monograma Ruthe Cristina"
               fetchPriority="high"
-              className="w-[68%] object-contain"
+              className="entrada-monograma w-[68%] object-contain"
             />
           </div>
         </div>
@@ -123,6 +125,7 @@ function Home() {
           {PILARES.map(({ titulo, texto }) => (
             <li
               key={titulo}
+              data-revelar=""
               className="border-b border-border py-7 last:border-b-0 md:border-b-0 md:px-8 md:py-10 md:first:pl-0 md:last:pr-0"
             >
               <h2 className="text-2xl font-medium text-primary sm:text-3xl">{titulo}</h2>
@@ -157,7 +160,7 @@ function Home() {
           <SectionTitle title="Como funciona o agendamento" />
           <ol className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
             {passos(politica).map((p, i) => (
-              <li key={p.titulo} className="border-t border-gold pt-5">
+              <li key={p.titulo} data-revelar="" className="traco-dourado pt-5">
                 <span className="font-display text-5xl leading-none text-gold-deep">{i + 1}</span>
                 <h3 className="mt-4 text-2xl font-semibold leading-snug text-primary">
                   {p.titulo}
@@ -171,10 +174,12 @@ function Home() {
 
       <section className="bg-primary text-primary-foreground">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 md:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] md:gap-16 md:py-24">
-          <h2 className="text-4xl font-medium leading-tight sm:text-5xl">Política do sinal</h2>
+          <h2 data-revelar="" className="text-4xl font-medium leading-tight sm:text-5xl">
+            Política do sinal
+          </h2>
           <ul className="divide-y divide-primary-foreground/20 border-y border-primary-foreground/20">
             {regrasDoSinal(politica).map((r) => (
-              <li key={r} className="py-5 leading-relaxed">
+              <li key={r} data-revelar="" className="py-5 leading-relaxed">
                 {r}
               </li>
             ))}
@@ -196,7 +201,7 @@ function Home() {
 
       <section id="sobre" className="scroll-mt-16 border-t border-border">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 md:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] md:gap-20 md:py-28">
-          <div>
+          <div data-revelar="">
             <h2 className="text-4xl font-medium leading-tight text-primary sm:text-5xl">
               Sobre a Ruthe Cristina
             </h2>
@@ -211,13 +216,25 @@ function Home() {
               procedimento seja seguro e pensado para você.
             </p>
           </div>
-          <SeloMonograma className="mx-auto w-60 bg-card md:w-full md:max-w-80" />
+          <div
+            data-revelar=""
+            className="mx-auto w-full max-w-72 rounded-t-full border border-gold/60 bg-card p-2 md:max-w-80"
+          >
+            <img
+              src={fotoRuthe}
+              alt="Ruthe Cristina sorrindo, de perfil"
+              width={512}
+              height={506}
+              loading="lazy"
+              className="aspect-[4/5] w-full rounded-t-full object-cover object-[55%_50%]"
+            />
+          </div>
         </div>
       </section>
 
       <section id="localizacao" className="scroll-mt-16 bg-secondary">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 md:grid-cols-2 md:gap-16 md:py-24">
-          <div>
+          <div data-revelar="">
             <h2 className="text-4xl font-medium leading-tight text-primary sm:text-5xl">
               Localização e horários
             </h2>
@@ -232,7 +249,7 @@ function Home() {
               </a>
             </Button>
           </div>
-          <div className="md:border-l md:border-border md:pl-16">
+          <div data-revelar="" className="md:border-l md:border-border md:pl-16">
             <p className="font-display text-3xl leading-snug text-primary sm:text-4xl">
               {STUDIO.horario}
             </p>

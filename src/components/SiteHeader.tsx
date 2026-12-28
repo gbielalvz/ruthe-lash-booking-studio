@@ -49,12 +49,7 @@ export function SiteHeader() {
         <nav aria-label="Principal" className="flex shrink-0 items-center gap-1 sm:gap-2">
           <div className="mr-4 hidden items-center gap-7 text-sm text-primary lg:flex">
             {SECOES.map((s) => (
-              <Link
-                key={s.hash}
-                to="/"
-                hash={s.hash}
-                className="underline-offset-8 hover:underline"
-              >
+              <Link key={s.hash} to="/" hash={s.hash} className="link-traco">
                 {s.rotulo}
               </Link>
             ))}

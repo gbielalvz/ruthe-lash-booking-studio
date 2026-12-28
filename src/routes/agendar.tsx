@@ -358,7 +358,7 @@ function Agendar() {
         {etapa <= 2 && !carregandoConta && (
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-12">
             {etapa === 1 && (
-              <section>
+              <section className="etapa-surge">
                 <h2 className="text-3xl font-medium text-primary">Escolha o procedimento</h2>
                 <div
                   role="radiogroup"
@@ -408,7 +408,7 @@ function Agendar() {
             )}
 
             {etapa === 2 && servico && (
-              <section>
+              <section className="etapa-surge">
                 <h2 className="text-3xl font-medium text-primary">Escolha a data e o horário</h2>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   Atendimento de terça a sábado, das 08h às 21h (horário de Brasília).
@@ -642,7 +642,7 @@ function Agendar() {
 
         {/* ETAPA 3 */}
         {etapa === 3 && !carregandoConta && servico && data && hora && (
-          <section className="space-y-6">
+          <section className="etapa-surge space-y-6">
             <Resumo
               servico={servico.nome}
               tipo={tipo}
@@ -669,7 +669,7 @@ function Agendar() {
 
         {/* ETAPA 4 */}
         {etapa === 4 && !carregandoConta && userId && (
-          <section className="space-y-6">
+          <section className="etapa-surge space-y-6">
             <h2 className="text-3xl font-medium text-primary">Ficha de anamnese</h2>
             <p className="text-sm text-muted-foreground">
               Obrigatória no primeiro agendamento. Ela garante que o procedimento seja seguro para
@@ -707,7 +707,7 @@ function Agendar() {
 
         {/* ETAPA 5 */}
         {etapa === 5 && !carregandoConta && servico && data && hora && (
-          <section className="space-y-6">
+          <section className="etapa-surge space-y-6">
             <h2 className="text-3xl font-medium text-primary">Revise e confirme</h2>
             <Resumo
               servico={servico.nome}

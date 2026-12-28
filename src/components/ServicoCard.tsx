@@ -46,9 +46,12 @@ export function ServicoLinha({ servico }: { servico: Servico }) {
     textoRetencao(servico.retencao_texto),
   ].filter((d): d is string => d !== null);
   return (
-    <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-5 border-t border-border py-7 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-x-7 lg:grid-cols-[7.5rem_minmax(0,1fr)_8rem_8rem_auto] lg:items-center">
+    <li
+      data-revelar=""
+      className="group grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-5 border-t border-border py-7 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-x-7 lg:grid-cols-[7.5rem_minmax(0,1fr)_8rem_8rem_auto] lg:items-center"
+    >
       <div className="aspect-square overflow-hidden rounded-xl">
-        <FotoServico servico={servico} />
+        <FotoServico servico={servico} className="foto-aproxima" />
       </div>
       <div className="min-w-0">
         <h3 className="text-3xl font-medium leading-tight text-primary">{servico.nome}</h3>

@@ -17,7 +17,7 @@ export function PageShell({ children, fab = true }: { children: ReactNode; fab?:
 
 export function SectionTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="max-w-2xl">
+    <div data-revelar="" className="max-w-2xl">
       <h2 className="text-4xl font-medium leading-tight text-primary sm:text-5xl">{title}</h2>
       {children && <p className="mt-4 leading-relaxed text-muted-foreground">{children}</p>}
     </div>
