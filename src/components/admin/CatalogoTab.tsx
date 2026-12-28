@@ -348,6 +348,12 @@ function Galeria({ fotos, onMudou }: { fotos: GaleriaRow[]; onMudou: () => Promi
     mutationFn: async (f: GaleriaRow) => {
       const { error } = await supabase.from("galeria").delete().eq("id", f.id);
       if (error) throw new Error(error.message);
+      // Apaga também o arquivo enviado pelo painel (fotos originais do catálogo ficam fora deste armazenamento).
+      const prefixo = "/api/public/foto/";
+      if (f.imagem_url.startsWith(prefixo)) {
+        const { error: erroArquivo } = await supabase.storage.from("catalogo").remove([f.imagem_url.slice(prefixo.length)]);
+        if (erroArquivo) console.error("Não foi possível apagar o arquivo da foto", erroArquivo);
+      }
     },
     onSuccess: async () => {
       toast.success("Foto removida da galeria.");

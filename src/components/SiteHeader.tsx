@@ -28,9 +28,9 @@ export function SiteHeader() {
 
         <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {pathname !== "/agendar" && (
-            <Button asChild size="sm" className="rounded-full px-4">
+            <Button asChild size="sm" className="rounded-full px-3 sm:px-4">
               <Link to="/agendar">
-                <CalendarHeart /> Agendar
+                <CalendarHeart className="hidden sm:block" /> Agendar
               </Link>
             </Button>
           )}
@@ -67,7 +67,7 @@ export function SiteHeader() {
               </PopoverContent>
             </Popover>
           ) : (
-            <EntrarButton callbackURL="/minha-conta" variant="outline" size="sm" className="rounded-full px-4" />
+            <EntrarButton callbackURL="/minha-conta" variant="outline" size="sm" className="rounded-full px-3 sm:px-4" />
           )}
         </nav>
       </div>
