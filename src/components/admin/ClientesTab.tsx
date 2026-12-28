@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { telefoneParaWhatsApp } from "@/lib/admin";
+import { telefoneParaWhatsApp } from "@/lib/notificacoes";
 import { formatData, formatHora, ROTULO_TIPO, type TipoAtendimento } from "@/lib/agenda";
 
 const CAMPOS = [

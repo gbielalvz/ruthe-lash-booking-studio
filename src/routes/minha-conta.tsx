@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { AlertTriangle, CalendarPlus, MessageCircle, Ticket } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Carregando, PedirLogin } from "@/components/AcessoRestrito";
@@ -9,6 +9,7 @@ import { AnamneseForm, lerDados, lerRespostas, PERGUNTAS } from "@/components/An
 import { GerenciarContaButton, SairButton } from "@/components/AuthButtons";
 import { CuidadosPos, OrientacoesPre } from "@/components/GuiaCliente";
 import { PageShell } from "@/components/PageShell";
+import { PreferenciasNotificacao } from "@/components/PreferenciasNotificacao";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   AlertDialog,
@@ -47,6 +48,7 @@ import {
   fichaQuery,
   meusAgendamentosQuery,
 } from "@/lib/cliente-queries";
+import { notificarCancelamento } from "@/lib/notificacoes.functions";
 import { linkWhatsApp } from "@/lib/studio";
 
 export const Route = createFileRoute("/minha-conta")({
@@ -73,6 +75,12 @@ function MinhaConta() {
   const queryClient = useQueryClient();
   const agendamentos = useQuery(meusAgendamentosQuery(userId));
   const ficha = useQuery(fichaQuery(userId));
+  // O aviso de cuidados aponta para o guia; espera a página carregar para descer até ele.
+  const { hash } = useLocation();
+  const pronto = agendamentos.isFetched && ficha.isFetched;
+  useEffect(() => {
+    if (pronto && hash === "cuidados-pos") document.getElementById(hash)?.scrollIntoView();
+  }, [pronto, hash]);
   const [cancelando, setCancelando] = useState<Agendamento | null>(null);
   const [editandoFicha, setEditandoFicha] = useState(false);
 
@@ -81,8 +89,10 @@ function MinhaConta() {
       const { error } = await supabase.rpc("cancelar_agendamento", { p_id: id });
       if (error) throw new Error(error.message);
     },
-    onSuccess: async () => {
+    onSuccess: async (_d, id) => {
       toast.success("Agendamento cancelado.");
+      // Em segundo plano; se falhar, a rotina programada recupera.
+      void notificarCancelamento({ data: { agendamentoId: id } }).catch(() => undefined);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["meus-agendamentos"] }),
         queryClient.invalidateQueries({ queryKey: ["agendamento"] }),
@@ -193,7 +203,7 @@ function MinhaConta() {
                 <li key={a.id} className="rounded-2xl border border-border bg-card p-5">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                     <div className="min-w-0">
-                      <h3 className="truncate text-2xl font-medium text-primary">
+                      <h3 className="wrap-break-word text-2xl font-medium leading-tight text-primary">
                         {a.servico_nome}
                       </h3>
                       <p className="text-sm text-muted-foreground">
@@ -356,8 +366,12 @@ function MinhaConta() {
         <section className="space-y-4">
           <h2 className="text-3xl font-medium text-primary">Guia da cliente</h2>
           <OrientacoesPre />
-          <CuidadosPos />
+          <div id="cuidados-pos" className="scroll-mt-24">
+            <CuidadosPos />
+          </div>
         </section>
+
+        <PreferenciasNotificacao userId={userId} />
 
         {historico.length > 0 && (
           <section>

@@ -35,22 +35,25 @@ export async function listarAgendaAdmin(de: string, ate: string): Promise<Agenda
   if (fichas.error) throw fichas.error;
   const porId = new Map(perfis.data.map((p) => [p.user_id, p]));
   const alertas = new Set(fichas.data.filter((f) => f.possui_alerta).map((f) => f.cliente_id));
-  return data.map((a) => ({ ...a, cliente: porId.get(a.cliente_id) ?? null, possuiAlerta: alertas.has(a.cliente_id) }));
+  return data.map((a) => ({
+    ...a,
+    cliente: porId.get(a.cliente_id) ?? null,
+    possuiAlerta: alertas.has(a.cliente_id),
+  }));
 }
 
 /** Envia uma foto para o armazenamento e devolve o endereço público servido pelo site. */
 export async function enviarFoto(pasta: "servicos" | "galeria", arquivo: File): Promise<string> {
   if (!arquivo.type.startsWith("image/")) throw new Error("Envie um arquivo de imagem.");
   if (arquivo.size > 8 * 1024 * 1024) throw new Error("A imagem deve ter no máximo 8 MB.");
-  const ext = ({ "image/png": "png", "image/webp": "webp", "image/avif": "avif" } as Record<string, string>)[arquivo.type] ?? "jpg";
+  const ext =
+    ({ "image/png": "png", "image/webp": "webp", "image/avif": "avif" } as Record<string, string>)[
+      arquivo.type
+    ] ?? "jpg";
   const caminho = `${pasta}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from("catalogo").upload(caminho, arquivo, { contentType: arquivo.type, cacheControl: "31536000" });
+  const { error } = await supabase.storage
+    .from("catalogo")
+    .upload(caminho, arquivo, { contentType: arquivo.type, cacheControl: "31536000" });
   if (error) throw new Error(error.message);
   return `/api/public/foto/${caminho}`;
-}
-
-export function telefoneParaWhatsApp(telefone: string): string | null {
-  const d = telefone.replace(/\D/g, "");
-  if (d.length < 10) return null;
-  return `https://wa.me/${d.startsWith("55") && d.length >= 12 ? d : `55${d}`}`;
 }

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Carregando } from "@/components/AcessoRestrito";
+import { MenuWhatsApp } from "@/components/admin/MenuWhatsApp";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   AlertDialog,
@@ -21,7 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate } from "@/integrations/supabase/types";
-import { type AgendamentoAdmin, listarAgendaAdmin, telefoneParaWhatsApp } from "@/lib/admin";
+import { type AgendamentoAdmin, listarAgendaAdmin } from "@/lib/admin";
 import {
   type CorFio,
   diaDaSemana,
@@ -36,6 +37,7 @@ import {
   somarDias,
   type TipoAtendimento,
 } from "@/lib/agenda";
+import { notificarCancelamento, notificarSinalConfirmado } from "@/lib/notificacoes.functions";
 import { cn } from "@/lib/utils";
 
 type Visao = "hoje" | "semana" | "mes";
@@ -60,10 +62,11 @@ function mover(visao: Visao, ref: string, sentido: 1 | -1): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function AgendaTab() {
+/** `dataInicial` vem do link de uma notificação e abre a agenda no dia do atendimento. */
+export function AgendaTab({ dataInicial }: { dataInicial?: string | undefined }) {
   const queryClient = useQueryClient();
   const [visao, setVisao] = useState<Visao>("hoje");
-  const [ref, setRef] = useState(() => hojeSP());
+  const [ref, setRef] = useState(() => dataInicial ?? hojeSP());
   const [mostrarCancelados, setMostrarCancelados] = useState(false);
   const [cancelando, setCancelando] = useState<AgendamentoAdmin | null>(null);
   const [gerarCredito, setGerarCredito] = useState(true);
@@ -74,6 +77,15 @@ export function AgendaTab() {
     queryFn: () => listarAgendaAdmin(de, ate),
     refetchInterval: 60_000,
   });
+  const servicos = useQuery({
+    queryKey: ["admin-servicos-manutencao"],
+    staleTime: 300_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("servicos").select("id, preco_manutencao");
+      if (error) throw error;
+      return new Set(data.filter((s) => s.preco_manutencao !== null).map((s) => s.id));
+    },
+  });
 
   const atualizar = useMutation({
     mutationFn: async ({
@@ -83,6 +95,7 @@ export function AgendaTab() {
       id: string;
       patch: TablesUpdate<"agendamentos">;
       mensagem: string;
+      avisar?: typeof notificarCancelamento;
     }) => {
       const { error } = await supabase.from("agendamentos").update(patch).eq("id", id);
       if (error) {
@@ -95,6 +108,8 @@ export function AgendaTab() {
     },
     onSuccess: async (_d, v) => {
       toast.success(v.mensagem);
+      // Aviso à cliente em segundo plano; se falhar, a rotina programada recupera.
+      if (v.avisar) void v.avisar({ data: { agendamentoId: v.id } }).catch(() => undefined);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["admin-agenda"] }),
         queryClient.invalidateQueries({ queryKey: ["admin-cliente"] }),
@@ -109,6 +124,7 @@ export function AgendaTab() {
     atualizar.mutate({
       id: a.id,
       mensagem: "Sinal confirmado. Horário garantido para a cliente.",
+      avisar: notificarSinalConfirmado,
       patch: {
         status: "confirmado",
         sinal_pago: true,
@@ -234,7 +250,6 @@ export function AgendaTab() {
             {lista
               .filter((a) => a.data === dia)
               .map((a) => {
-                const zap = a.cliente ? telefoneParaWhatsApp(a.cliente.telefone) : null;
                 const expirado = a.status === "cancelado" && a.motivo_cancelamento === "expirado";
                 return (
                   <li
@@ -357,13 +372,10 @@ export function AgendaTab() {
                               Cancelar
                             </Button>
                           )}
-                          {zap && (
-                            <Button asChild size="sm" variant="outline" className="rounded-full">
-                              <a href={zap} target="_blank" rel="noreferrer">
-                                <MessageCircle /> WhatsApp
-                              </a>
-                            </Button>
-                          )}
+                          <MenuWhatsApp
+                            agendamento={a}
+                            temManutencao={servicos.data?.has(a.servico_id) ?? false}
+                          />
                           <Button asChild size="sm" variant="ghost" className="rounded-full">
                             <Link to="/admin" search={{ aba: "clientes", cliente: a.cliente_id }}>
                               Ficha da cliente
@@ -413,6 +425,7 @@ export function AgendaTab() {
                 atualizar.mutate({
                   id: cancelando.id,
                   mensagem: "Agendamento cancelado.",
+                  avisar: notificarCancelamento,
                   patch: {
                     status: "cancelado",
                     motivo_cancelamento: "estudio",

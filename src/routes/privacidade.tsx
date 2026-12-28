@@ -113,6 +113,12 @@ function Privacidade() {
               este site.
             </li>
             <li>
+              Telegram: quando você marca, cancela ou deixa vencer um horário, a Ruthe recebe um
+              aviso pelo Telegram com seu nome, o procedimento, a data, o horário e o valor do
+              sinal. Nenhuma resposta da ficha é enviada; o aviso só indica se há algo a revisar no
+              painel.
+            </li>
+            <li>
               Fontes: as letras do site são carregadas do Google Fonts, que recebe o endereço IP do
               seu navegador ao entregar os arquivos.
             </li>

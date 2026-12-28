@@ -6,8 +6,8 @@ import { Gift, Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { CartaoAcesso } from "@/components/AcessoRestrito";
 import { AnamneseForm } from "@/components/AnamneseForm";
-import { CriarContaButton, EntrarButton } from "@/components/AuthButtons";
 import { PageShell } from "@/components/PageShell";
 import { FotoServico } from "@/components/ServicoCard";
 import {
@@ -58,6 +58,7 @@ import {
   ocupadosQuery,
   perfilQuery,
 } from "@/lib/cliente-queries";
+import { notificarNovoAgendamento } from "@/lib/notificacoes.functions";
 import { lerPolitica } from "@/lib/politica";
 import { catalogoQuery, temManutencao } from "@/lib/queries";
 import { CRITERIOS_MANUTENCAO } from "@/lib/studio";
@@ -232,6 +233,8 @@ function Agendar() {
       return id;
     },
     onSuccess: async (id) => {
+      // Em segundo plano; se falhar, a rotina programada recupera.
+      void notificarNovoAgendamento({ data: { agendamentoId: id } }).catch(() => undefined);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["meus-agendamentos"] }),
         queryClient.invalidateQueries({ queryKey: ["ocupados"] }),
@@ -640,7 +643,6 @@ function Agendar() {
         {/* ETAPA 3 */}
         {etapa === 3 && !carregandoConta && servico && data && hora && (
           <section className="space-y-6">
-            <h2 className="text-3xl font-medium text-primary">Entre ou crie sua conta</h2>
             <Resumo
               servico={servico.nome}
               tipo={tipo}
@@ -649,23 +651,12 @@ function Agendar() {
               hora={hora}
               duracao={duracao}
             />
-            <div className="rounded-2xl border border-border bg-card p-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                Para reservar o horário e acompanhar seus agendamentos, entre com e-mail e senha ou
-                com sua conta Google. Sua escolha de serviço e horário fica guardada.
+            <CartaoAcesso titulo="Falta só a sua conta" callbackURL={urlRetorno} principal="criar">
+              <p>
+                O serviço e o horário que você escolheu ficam salvos. Ao voltar do login, você
+                continua daqui.
               </p>
-              <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <CriarContaButton callbackURL={urlRetorno} size="lg" className="rounded-full" />
-                <EntrarButton
-                  callbackURL={urlRetorno}
-                  size="lg"
-                  variant="outline"
-                  className="rounded-full"
-                >
-                  Já tenho conta
-                </EntrarButton>
-              </div>
-            </div>
+            </CartaoAcesso>
             <Button
               variant="outline"
               className="rounded-full"

@@ -179,7 +179,9 @@ function PaginaAgendamento() {
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
             <div className="min-w-0">
-              <h2 className="truncate text-3xl font-medium text-primary">{a.servico_nome}</h2>
+              <h2 className="wrap-break-word text-3xl font-medium leading-tight text-primary">
+                {a.servico_nome}
+              </h2>
               <p className="text-sm text-muted-foreground">
                 {ROTULO_TIPO[a.tipo as TipoAtendimento]}
                 {a.cor_fio ? `, fios na cor ${ROTULO_COR[a.cor_fio as CorFio].toLowerCase()}` : ""}

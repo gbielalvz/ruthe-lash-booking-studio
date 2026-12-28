@@ -3,6 +3,7 @@ import { ShieldAlert } from "lucide-react";
 
 import { Carregando, PedirLogin } from "@/components/AcessoRestrito";
 import { AgendaTab } from "@/components/admin/AgendaTab";
+import { AlertasTelegram } from "@/components/admin/AlertasTelegram";
 import { BloqueiosTab } from "@/components/admin/BloqueiosTab";
 import { CatalogoTab } from "@/components/admin/CatalogoTab";
 import { ClientesTab } from "@/components/admin/ClientesTab";
@@ -18,13 +19,15 @@ const ABAS = [
   { id: "bloqueios", rotulo: "Bloqueios" },
   { id: "clientes", rotulo: "Clientes" },
   { id: "catalogo", rotulo: "Catálogo & Galeria" },
-  { id: "pix", rotulo: "Pix" },
+  { id: "pix", rotulo: "Pix e alertas" },
 ] as const;
 type Aba = (typeof ABAS)[number]["id"];
 
 interface BuscaAdmin {
   aba?: Aba;
   cliente?: string;
+  /** Dia aberto na agenda, usado pelos links das notificações. */
+  data?: string;
 }
 
 export const Route = createFileRoute("/admin")({
@@ -34,6 +37,9 @@ export const Route = createFileRoute("/admin")({
     if (aba) out.aba = aba.id;
     const cliente = search["cliente"];
     if (typeof cliente === "string" && /^[0-9a-f-]{36}$/i.test(cliente)) out.cliente = cliente;
+    const data = search["data"];
+    if (typeof data === "string" && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(data))
+      out.data = data;
     return out;
   },
   head: () => ({
@@ -55,7 +61,7 @@ export const Route = createFileRoute("/admin")({
 
 function Admin() {
   const { session, isAdmin, carregando, erro } = useIsAdmin();
-  const { aba = "agenda", cliente } = Route.useSearch();
+  const { aba = "agenda", cliente, data } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   if (carregando)
@@ -125,7 +131,7 @@ function Admin() {
         <div className="h-px bg-border" />
       </div>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {aba === "agenda" && <AgendaTab />}
+        {aba === "agenda" && <AgendaTab key={data} dataInicial={data} />}
         {aba === "bloqueios" && <BloqueiosTab />}
         {aba === "clientes" && (
           <ClientesTab
@@ -139,7 +145,12 @@ function Admin() {
           />
         )}
         {aba === "catalogo" && <CatalogoTab />}
-        {aba === "pix" && <PixTab />}
+        {aba === "pix" && (
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <PixTab />
+            <AlertasTelegram />
+          </div>
+        )}
       </div>
     </PageShell>
   );
