@@ -17,7 +17,7 @@ import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as AgendamentoIdRouteImport } from './routes/agendamento.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
-import { Route as ApiCronNotificacoesRouteImport } from './routes/api/cron/notificacoes'
+import { Route as ApiPublicCronNotificacoesRouteImport } from './routes/api/public/cron/notificacoes'
 import { Route as ApiPublicFotoSplatRouteImport } from './routes/api/public/foto.$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -60,11 +60,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiCronNotificacoesRoute = ApiCronNotificacoesRouteImport.update({
-  id: '/api/cron/notificacoes',
-  path: '/api/cron/notificacoes',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const ApiPublicCronNotificacoesRoute =
+  ApiPublicCronNotificacoesRouteImport.update({
+    id: '/api/public/cron/notificacoes',
+    path: '/api/public/cron/notificacoes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicFotoSplatRoute = ApiPublicFotoSplatRouteImport.update({
   id: '/api/public/foto/$',
   path: '/api/public/foto/$',
@@ -80,7 +81,7 @@ export interface FileRoutesByFullPath {
   '/privacidade': typeof PrivacidadeRoute
   '/agendamento/$id': typeof AgendamentoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/cron/notificacoes': typeof ApiCronNotificacoesRoute
+  '/api/public/cron/notificacoes': typeof ApiPublicCronNotificacoesRoute
   '/api/public/foto/$': typeof ApiPublicFotoSplatRoute
 }
 export interface FileRoutesByTo {
@@ -92,7 +93,7 @@ export interface FileRoutesByTo {
   '/privacidade': typeof PrivacidadeRoute
   '/agendamento/$id': typeof AgendamentoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/cron/notificacoes': typeof ApiCronNotificacoesRoute
+  '/api/public/cron/notificacoes': typeof ApiPublicCronNotificacoesRoute
   '/api/public/foto/$': typeof ApiPublicFotoSplatRoute
 }
 export interface FileRoutesById {
@@ -105,7 +106,7 @@ export interface FileRoutesById {
   '/privacidade': typeof PrivacidadeRoute
   '/agendamento/$id': typeof AgendamentoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/cron/notificacoes': typeof ApiCronNotificacoesRoute
+  '/api/public/cron/notificacoes': typeof ApiPublicCronNotificacoesRoute
   '/api/public/foto/$': typeof ApiPublicFotoSplatRoute
 }
 export interface FileRouteTypes {
@@ -119,7 +120,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/agendamento/$id'
     | '/api/auth/$'
-    | '/api/cron/notificacoes'
+    | '/api/public/cron/notificacoes'
     | '/api/public/foto/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -131,7 +132,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/agendamento/$id'
     | '/api/auth/$'
-    | '/api/cron/notificacoes'
+    | '/api/public/cron/notificacoes'
     | '/api/public/foto/$'
   id:
     | '__root__'
@@ -143,7 +144,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/agendamento/$id'
     | '/api/auth/$'
-    | '/api/cron/notificacoes'
+    | '/api/public/cron/notificacoes'
     | '/api/public/foto/$'
   fileRoutesById: FileRoutesById
 }
@@ -156,7 +157,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   AgendamentoIdRoute: typeof AgendamentoIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
-  ApiCronNotificacoesRoute: typeof ApiCronNotificacoesRoute
+  ApiPublicCronNotificacoesRoute: typeof ApiPublicCronNotificacoesRoute
   ApiPublicFotoSplatRoute: typeof ApiPublicFotoSplatRoute
 }
 
@@ -218,11 +219,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/cron/notificacoes': {
-      id: '/api/cron/notificacoes'
-      path: '/api/cron/notificacoes'
-      fullPath: '/api/cron/notificacoes'
-      preLoaderRoute: typeof ApiCronNotificacoesRouteImport
+    '/api/public/cron/notificacoes': {
+      id: '/api/public/cron/notificacoes'
+      path: '/api/public/cron/notificacoes'
+      fullPath: '/api/public/cron/notificacoes'
+      preLoaderRoute: typeof ApiPublicCronNotificacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/foto/$': {
@@ -244,7 +245,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   AgendamentoIdRoute: AgendamentoIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
-  ApiCronNotificacoesRoute: ApiCronNotificacoesRoute,
+  ApiPublicCronNotificacoesRoute: ApiPublicCronNotificacoesRoute,
   ApiPublicFotoSplatRoute: ApiPublicFotoSplatRoute,
 }
 export const routeTree = rootRouteImport

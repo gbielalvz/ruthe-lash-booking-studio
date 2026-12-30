@@ -53,6 +53,7 @@ vi.mock("@tanstack/react-start/server", () => ({
 }));
 
 const { rodarNotificacoesProgramadas } = await import("@/lib/notificacoes-cron.server");
+const { Route } = await import("@/routes/api/public/cron/notificacoes");
 const { processarCancelamento, processarNovoAgendamento } =
   await import("@/lib/notificacoes.server");
 
@@ -143,6 +144,18 @@ describe("sem repetição", () => {
     expect(telegram).toHaveBeenCalledTimes(1);
   });
 
+  it("prazo que venceu à noite, com a rotina parada, é avisado de manhã", async () => {
+    marcar(
+      agendamento({
+        status: "cancelado",
+        motivo_cancelamento: "expirado",
+        cancelado_em: sp("2027-01-05T21:40:00").toISOString(),
+      }),
+    );
+    expect((await rodar(sp("2027-01-06T07:00:00"))).expirado).toBe(3);
+    expect((await rodar(sp("2027-01-06T07:30:00"))).expirado).toBe(0);
+  });
+
   it("para sem enviar nada quando a tabela não existe", async () => {
     db.semTabela = true;
     marcar(agendamento({ status: "cancelado", motivo_cancelamento: "expirado" }));
@@ -151,6 +164,33 @@ describe("sem repetição", () => {
       motivo: "tabela_indisponivel",
     });
     expect(telegram).not.toHaveBeenCalled();
+  });
+});
+
+describe("endereço chamado pelo agendador", () => {
+  const { POST } = (
+    Route.options as unknown as {
+      server: { handlers: { POST: (c: { request: Request }) => Promise<Response> } };
+    }
+  ).server.handlers;
+  const chamar = async (authorization?: string) => {
+    const request = new Request(`${ORIGEM}/api/public/cron/notificacoes`, {
+      method: "POST",
+      headers: authorization ? { authorization } : {},
+    });
+    return (await POST({ request })).status;
+  };
+
+  it("só aceita quem tem o segredo", async () => {
+    vi.stubEnv("LOVABLE_CRON_SECRET", "segredo-de-teste");
+    expect(await chamar()).toBe(401);
+    expect(await chamar("Bearer outro")).toBe(401);
+    expect(await chamar("Bearer segredo-de-teste")).toBe(200);
+  });
+
+  it("fica fechado enquanto o segredo não existe", async () => {
+    vi.stubEnv("LOVABLE_CRON_SECRET", "");
+    expect(await chamar("Bearer ")).toBe(500);
   });
 });
 

@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Chamado a cada 15 minutos pela tarefa agendada da Lovable, com o segredo LOVABLE_CRON_SECRET.
-// A resposta traz só contagens por tipo, sem dados pessoais.
-export const Route = createFileRoute("/api/cron/notificacoes")({
+// Chamado pela tarefa agendada da Lovable a cada 30 minutos, das 07:00 às 21:30. Fica em
+// /api/public/ porque o agendador só aceita endereços ali; sem o segredo LOVABLE_CRON_SECRET a
+// resposta é 401. A resposta traz só contagens por tipo, sem dados pessoais.
+export const Route = createFileRoute("/api/public/cron/notificacoes")({
   server: {
     handlers: {
       POST: async ({ request }) => {

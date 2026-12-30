@@ -1,4 +1,5 @@
-// Rotina chamada a cada 15 minutos por POST /api/cron/notificacoes. Só roda no servidor.
+// Rotina chamada a cada 30 minutos, das 07:00 às 21:30, por POST /api/public/cron/notificacoes.
+// Só roda no servidor.
 // As janelas de tempo são mais largas que o intervalo da rotina: se uma chamada atrasar ou falhar,
 // a próxima envia o que faltou, e `chave_dedup` impede repetição.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -38,6 +39,8 @@ const MIN = 60_000;
 const HORA = 60 * MIN;
 const DIA = 24 * HORA;
 const LIMITE = 500;
+/** Até onde se procura o que já aconteceu. Cobre a noite, em que a rotina não roda. */
+const RECUPERA = 13 * HORA;
 
 export type Contagem = Partial<Record<TipoNotificacao, number>>;
 
@@ -147,16 +150,14 @@ export async function rodarNotificacoesProgramadas(
   // Recupera avisos imediatos que a tela não conseguiu enviar.
   await passo("novo_agendamento", async () => {
     let n = 0;
-    for (const a of linhas(await agendamentos().gte("created_at", em(-2 * HORA))))
+    for (const a of linhas(await agendamentos().gte("created_at", em(-RECUPERA))))
       n += await processarNovoAgendamento(a, origem, estudio);
     return n;
   });
   await passo("agendamento_confirmado", async () => {
     let n = 0;
     for (const a of linhas(
-      await agendamentos()
-        .eq("status", "confirmado")
-        .gte("sinal_confirmado_em", em(-2 * HORA)),
+      await agendamentos().eq("status", "confirmado").gte("sinal_confirmado_em", em(-RECUPERA)),
     ))
       n += await processarSinalConfirmado(a);
     return n;
@@ -164,9 +165,7 @@ export async function rodarNotificacoesProgramadas(
   await passo("cancelamento", async () => {
     let n = 0;
     for (const a of linhas(
-      await agendamentos()
-        .eq("status", "cancelado")
-        .gte("cancelado_em", em(-2 * HORA)),
+      await agendamentos().eq("status", "cancelado").gte("cancelado_em", em(-RECUPERA)),
     ))
       n += await processarCancelamento(a, origem, estudio);
     return n;
@@ -178,7 +177,7 @@ export async function rodarNotificacoesProgramadas(
         await agendamentos()
           .eq("status", "cancelado")
           .eq("motivo_cancelamento", "expirado")
-          .gte("cancelado_em", em(-2 * HORA)),
+          .gte("cancelado_em", em(-RECUPERA)),
       ),
       "expirado",
       avisoExpirado,
