@@ -293,6 +293,88 @@ export type Database = {
         }
         Relationships: []
       }
+      notificacoes: {
+        Row: {
+          agendamento_id: string | null
+          chave_dedup: string | null
+          created_at: string
+          id: string
+          lida: boolean
+          lida_em: string | null
+          link: string | null
+          mensagem: string
+          papel_destino: string
+          tipo: string
+          titulo: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agendamento_id?: string | null
+          chave_dedup?: string | null
+          created_at?: string
+          id?: string
+          lida?: boolean
+          lida_em?: string | null
+          link?: string | null
+          mensagem: string
+          papel_destino: string
+          tipo: string
+          titulo: string
+          user_id: string
+        }
+        Update: {
+          agendamento_id?: string | null
+          chave_dedup?: string | null
+          created_at?: string
+          id?: string
+          lida?: boolean
+          lida_em?: string | null
+          link?: string | null
+          mensagem?: string
+          papel_destino?: string
+          tipo?: string
+          titulo?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificacoes_agendamento_id_fkey"
+            columns: ["agendamento_id"]
+            isOneToOne: false
+            referencedRelation: "agendamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      preferencias_notificacao: {
+        Row: {
+          lembrete_manutencao: boolean
+          lembretes_ativos: boolean
+          resumo_diario_admin: boolean
+          telegram_ativo: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          lembrete_manutencao?: boolean
+          lembretes_ativos?: boolean
+          resumo_diario_admin?: boolean
+          telegram_ativo?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          lembrete_manutencao?: boolean
+          lembretes_ativos?: boolean
+          resumo_diario_admin?: boolean
+          telegram_ativo?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
