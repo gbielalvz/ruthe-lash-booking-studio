@@ -30,6 +30,8 @@ export interface Catalogo {
   servicos: Servico[];
   galeria: FotoGaleria[];
   config: PoliticaSinal | null;
+  /** Endereço público do site, para a imagem que acompanha o link. */
+  origem: string;
   erro: string | null;
 }
 
@@ -38,6 +40,7 @@ export interface Catalogo {
 export const getCatalogo = createServerFn({ method: "GET" }).handler(
   async (): Promise<Catalogo> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { origemDoSite } = await import("./origem.server");
     const [servicos, galeria, config] = await Promise.all([
       supabaseAdmin.from("servicos").select("*").eq("ativo", true).order("ordem").order("nome"),
       supabaseAdmin
@@ -72,6 +75,7 @@ export const getCatalogo = createServerFn({ method: "GET" }).handler(
       })),
       galeria: galeria.data ?? [],
       config: config.data ?? null,
+      origem: origemDoSite(),
       erro: falha ? "Não foi possível carregar o catálogo agora." : null,
     };
   },

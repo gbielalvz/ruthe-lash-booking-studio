@@ -33,6 +33,9 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) => date.toLocaleString("default", { month: "short" }),
+        // O idioma da biblioteca escreve "sab", sem acento.
+        formatWeekdayName: (date) =>
+          date.toLocaleString("pt-BR", { weekday: "short" }).replace(".", ""),
         ...formatters,
       }}
       classNames={{

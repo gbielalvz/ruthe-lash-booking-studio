@@ -29,16 +29,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { lovable } from "@/integrations/lovable-client";
+import { useIsAdmin } from "@/hooks/use-admin";
 import { supabase } from "@/integrations/supabase/client";
 import {
   type CorFio,
+  FIOS_DA_COR,
   formatBRL,
   formatData,
   formatHora,
   podeCancelarOnline,
   restanteNoEstudio,
-  ROTULO_COR,
   ROTULO_TIPO,
   type TipoAtendimento,
 } from "@/lib/agenda";
@@ -48,6 +48,7 @@ import {
   fichaQuery,
   meusAgendamentosQuery,
 } from "@/lib/cliente-queries";
+import { textoDoErro } from "@/lib/erros";
 import { notificarCancelamento } from "@/lib/notificacoes.functions";
 import { linkWhatsApp } from "@/lib/studio";
 
@@ -70,7 +71,12 @@ export const Route = createFileRoute("/minha-conta")({
 });
 
 function MinhaConta() {
-  const { data: session, isPending } = lovable.auth.useSession();
+  const { session, isAdmin, carregando } = useIsAdmin();
+  const navigate = Route.useNavigate();
+  // A Ruthe não agenda: a conta dela é o painel.
+  useEffect(() => {
+    if (isAdmin) void navigate({ to: "/admin", replace: true });
+  }, [isAdmin, navigate]);
   const userId = session?.user.id;
   const queryClient = useQueryClient();
   const agendamentos = useQuery(meusAgendamentosQuery(userId));
@@ -99,10 +105,10 @@ function MinhaConta() {
         queryClient.invalidateQueries({ queryKey: ["ocupados"] }),
       ]);
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
-  if (isPending)
+  if (carregando || isAdmin)
     return (
       <PageShell>
         <Carregando />
@@ -208,9 +214,7 @@ function MinhaConta() {
                       </h3>
                       <p className="text-sm text-muted-foreground">
                         {ROTULO_TIPO[a.tipo as TipoAtendimento]}
-                        {a.cor_fio
-                          ? `, fios na cor ${ROTULO_COR[a.cor_fio as CorFio].toLowerCase()}`
-                          : ""}
+                        {a.cor_fio ? `, ${FIOS_DA_COR[a.cor_fio as CorFio]}` : ""}
                         {a.mimo_incluso ? `, com ${a.mimo_incluso} de mimo` : ""}
                       </p>
                     </div>

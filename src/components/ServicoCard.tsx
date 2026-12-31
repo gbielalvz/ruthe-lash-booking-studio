@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Gift } from "lucide-react";
 
 import markAsset from "@/assets/ruthe_cristina_mark.png.asset.json";
+import { SoCliente } from "@/components/SoCliente";
 import { Button } from "@/components/ui/button";
 import { formatBRL, formatDuracao } from "@/lib/agenda";
 import type { Servico } from "@/lib/catalogo.functions";
@@ -91,15 +92,21 @@ export function ServicoLinha({ servico }: { servico: Servico }) {
           </div>
         )}
       </dl>
-      <Button
-        asChild
-        variant="outline"
-        className="col-span-2 h-11 rounded-full border-gold px-6 lg:col-span-1"
-      >
-        <Link to="/agendar" search={{ servico: servico.id }} aria-label={`Agendar ${servico.nome}`}>
-          Agendar
-        </Link>
-      </Button>
+      <SoCliente>
+        <Button
+          asChild
+          variant="outline"
+          className="col-span-2 h-11 rounded-full border-gold px-6 lg:col-span-1"
+        >
+          <Link
+            to="/agendar"
+            search={{ servico: servico.id }}
+            aria-label={`Agendar ${servico.nome}`}
+          >
+            Agendar
+          </Link>
+        </Button>
+      </SoCliente>
     </li>
   );
 }

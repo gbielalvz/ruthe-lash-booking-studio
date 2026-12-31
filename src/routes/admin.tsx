@@ -1,33 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
 
-import { Carregando, PedirLogin } from "@/components/AcessoRestrito";
-import { AgendaTab } from "@/components/admin/AgendaTab";
+import { PedirLogin } from "@/components/AcessoRestrito";
+import { AgendaTab, type BuscaAgenda } from "@/components/admin/AgendaTab";
 import { AlertasTelegram } from "@/components/admin/AlertasTelegram";
 import { BloqueiosTab } from "@/components/admin/BloqueiosTab";
 import { CatalogoTab } from "@/components/admin/CatalogoTab";
 import { ClientesTab } from "@/components/admin/ClientesTab";
+import { ConfirmarTab } from "@/components/admin/ConfirmarTab";
+import { type Aba, ABAS, PainelShell, TituloDaAba } from "@/components/admin/PainelShell";
 import { PixTab } from "@/components/admin/PixTab";
+import { SeloMonograma } from "@/components/Monograma";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { useIsAdmin } from "@/hooks/use-admin";
-import { STUDIO } from "@/lib/studio";
-import { cn } from "@/lib/utils";
 
-const ABAS = [
-  { id: "agenda", rotulo: "Agenda" },
-  { id: "bloqueios", rotulo: "Bloqueios" },
-  { id: "clientes", rotulo: "Clientes" },
-  { id: "catalogo", rotulo: "Catálogo & Galeria" },
-  { id: "pix", rotulo: "Pix e alertas" },
-] as const;
-type Aba = (typeof ABAS)[number]["id"];
-
-interface BuscaAdmin {
+interface BuscaAdmin extends BuscaAgenda {
   aba?: Aba;
   cliente?: string;
-  /** Dia aberto na agenda, usado pelos links das notificações. */
-  data?: string;
 }
 
 export const Route = createFileRoute("/admin")({
@@ -40,6 +30,8 @@ export const Route = createFileRoute("/admin")({
     const data = search["data"];
     if (typeof data === "string" && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(data))
       out.data = data;
+    const visao = search["visao"];
+    if (visao === "semana" || visao === "mes") out.visao = visao;
     return out;
   },
   head: () => ({
@@ -61,15 +53,19 @@ export const Route = createFileRoute("/admin")({
 
 function Admin() {
   const { session, isAdmin, carregando, erro } = useIsAdmin();
-  const { aba = "agenda", cliente, data } = Route.useSearch();
+  const { aba = "confirmar", cliente, data, visao } = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  if (carregando)
+  if (carregando) {
     return (
-      <PageShell fab={false}>
-        <Carregando />
-      </PageShell>
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-background">
+        <SeloMonograma className="w-24" />
+        <p role="status" className="text-muted-foreground">
+          Abrindo o painel…
+        </p>
+      </main>
     );
+  }
   if (!session) {
     return (
       <PageShell fab={false}>
@@ -101,39 +97,25 @@ function Admin() {
   }
 
   return (
-    <PageShell fab={false}>
-      <div className="bg-silk">
-        <div className="mx-auto max-w-6xl px-4 pb-0 pt-8 sm:px-6">
-          <h1 className="text-4xl font-medium text-primary sm:text-5xl">Painel da Ruthe</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{STUDIO.marca}</p>
-          <nav
-            aria-label="Seções do painel"
-            className="-mx-4 mt-6 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0"
-          >
-            {ABAS.map((a) => (
-              <Link
-                key={a.id}
-                to="/admin"
-                search={{ aba: a.id }}
-                aria-current={aba === a.id ? "page" : undefined}
-                className={cn(
-                  "shrink-0 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-medium",
-                  aba === a.id
-                    ? "border-border bg-background text-primary"
-                    : "border-transparent text-muted-foreground hover:text-primary",
-                )}
-              >
-                {a.rotulo}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="h-px bg-border" />
-      </div>
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {aba === "agenda" && <AgendaTab key={data} dataInicial={data} />}
-        {aba === "bloqueios" && <BloqueiosTab />}
-        {aba === "clientes" && (
+    <PainelShell aba={aba} userId={session.user.id}>
+      {aba === "confirmar" && <ConfirmarTab />}
+      {aba === "agenda" && (
+        <AgendaTab
+          data={data}
+          visao={visao}
+          onMudar={(busca) =>
+            void navigate({
+              to: ".",
+              search: { aba: "agenda", ...busca },
+              replace: true,
+              resetScroll: false,
+            })
+          }
+        />
+      )}
+      {aba === "clientes" && (
+        <>
+          {!cliente && <TituloDaAba titulo="Clientes" />}
           <ClientesTab
             clienteId={cliente}
             onSelecionar={(id) =>
@@ -143,15 +125,29 @@ function Admin() {
               })
             }
           />
-        )}
-        {aba === "catalogo" && <CatalogoTab />}
-        {aba === "pix" && (
+        </>
+      )}
+      {aba === "bloqueios" && (
+        <>
+          <TituloDaAba titulo="Bloqueios" />
+          <BloqueiosTab />
+        </>
+      )}
+      {aba === "catalogo" && (
+        <>
+          <TituloDaAba titulo="Catálogo e galeria" />
+          <CatalogoTab />
+        </>
+      )}
+      {aba === "pix" && (
+        <>
+          <TituloDaAba titulo="Pix e alertas" />
           <div className="grid items-start gap-6 lg:grid-cols-2">
             <PixTab />
             <AlertasTelegram />
           </div>
-        )}
-      </div>
-    </PageShell>
+        </>
+      )}
+    </PainelShell>
   );
 }

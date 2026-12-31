@@ -4,7 +4,7 @@ import { BotoesAcesso } from "@/components/AcessoRestrito";
 import { SeloMonograma } from "@/components/Monograma";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
-import { lovable } from "@/integrations/lovable-client";
+import { useIsAdmin } from "@/hooks/use-admin";
 import { STUDIO } from "@/lib/studio";
 
 interface BuscaEntrar {
@@ -46,7 +46,7 @@ const BENEFICIOS = [
 
 function Entrar() {
   const { error, error_description } = Route.useSearch();
-  const { data: session } = lovable.auth.useSession();
+  const { session, isAdmin } = useIsAdmin();
 
   return (
     <PageShell>
@@ -76,15 +76,23 @@ function Entrar() {
                   Você já está conectada
                 </h1>
                 <p className="mt-3 leading-relaxed text-foreground/85">
-                  Seus horários, sua ficha e os cuidados estão na sua conta.
+                  {isAdmin
+                    ? "Os horários para confirmar e a agenda estão no seu painel."
+                    : "Seus horários, sua ficha e os cuidados estão na sua conta."}
                 </p>
                 <div className="mt-7 grid gap-3">
                   <Button asChild className="h-12 rounded-full text-base">
-                    <Link to="/minha-conta">Ir para minha conta</Link>
+                    {isAdmin ? (
+                      <Link to="/admin">Abrir o painel</Link>
+                    ) : (
+                      <Link to="/minha-conta">Ir para minha conta</Link>
+                    )}
                   </Button>
-                  <Button asChild variant="outline" className="h-12 rounded-full text-base">
-                    <Link to="/agendar">Agendar um horário</Link>
-                  </Button>
+                  {!isAdmin && (
+                    <Button asChild variant="outline" className="h-12 rounded-full text-base">
+                      <Link to="/agendar">Agendar um horário</Link>
+                    </Button>
+                  )}
                 </div>
               </>
             ) : (

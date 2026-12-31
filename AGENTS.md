@@ -40,3 +40,4 @@ use the editor.
 - Scheduled notifications run through `POST /api/public/cron/notificacoes`, which only answers requests carrying `LOVABLE_CRON_SECRET`. Why: Lovable's scheduler only calls routes under `/api/public/`, so the secret is what protects it.
 - Roles live in `user_roles`, never on `profiles`. Why: prevents privilege escalation.
 - Admin access for a person without an account is granted through `convites_admin` (lower-case email, single use), applied in the sign-in hook in `src/integrations/auth/auth.server.ts`. Why: the database token carries no email, and a used invite must not restore a revoked role.
+- Admin accounts never see booking: links go through `SoCliente`, `/agendar` only points them to the panel and `/minha-conta` redirects there. The panel keeps `Confirmar` (deposits to check) apart from `Agenda` (bookings by day). Why: Ruthe confirms and looks up bookings on her phone, she does not make them.

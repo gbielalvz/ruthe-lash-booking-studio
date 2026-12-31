@@ -24,6 +24,18 @@ export function linkWhatsApp(mensagem?: string): string {
   return mensagem ? `${base}?text=${encodeURIComponent(mensagem)}` : base;
 }
 
+/** Imagem mostrada quando o link do site é enviado no WhatsApp. Só vale com o endereço completo. */
+export function imagemDoLink(origem: string) {
+  const imagem = `${origem}/compartilhar.jpg`;
+  return [
+    { property: "og:image", content: imagem },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    { property: "og:image:alt", content: `${STUDIO.marca}. Agende seu horário online.` },
+    { name: "twitter:image", content: imagem },
+  ];
+}
+
 export const ORIENTACOES_PRE = [
   "Venha sem maquiagem nos olhos.",
   "Evite produtos oleosos (cremes, loções, óleos e maquiagem à prova d'água) antes do atendimento.",

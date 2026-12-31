@@ -3,19 +3,21 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Instagram, MapPin, MessageCircle } from "lucide-react";
 
 import fotoRuthe from "@/assets/ruthe-cristina.jpg";
-import markAsset from "@/assets/ruthe_cristina_mark.png.asset.json";
+import fotoVolume from "@/assets/volume_brasileiro.jpg.asset.json";
 import { GaleriaLeque } from "@/components/GaleriaLeque";
+import { SeloMonograma } from "@/components/Monograma";
 import { PageShell, SectionTitle } from "@/components/PageShell";
 import { ServicoLinha } from "@/components/ServicoCard";
 import { Button } from "@/components/ui/button";
+import { useIsAdmin } from "@/hooks/use-admin";
 import { useRevelar } from "@/hooks/use-revelar";
 import { lerPolitica, type PoliticaExibicao } from "@/lib/politica";
 import { catalogoQuery } from "@/lib/queries";
-import { linkWhatsApp, STUDIO } from "@/lib/studio";
+import { imagemDoLink, linkWhatsApp, STUDIO } from "@/lib/studio";
 
 export const Route = createFileRoute("/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogoQuery),
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { title: "Ruthe Cristina — Lash Design | Extensão de cílios em Anápolis – GO" },
       {
@@ -30,6 +32,7 @@ export const Route = createFileRoute("/")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...(loaderData ? imagemDoLink(loaderData.origem) : []),
     ],
   }),
   component: Home,
@@ -78,6 +81,20 @@ function regrasDoSinal(p: PoliticaExibicao) {
   ];
 }
 
+/** Chamada principal do site. Na conta da Ruthe, leva ao painel. */
+function BotaoAgendar() {
+  const { isAdmin } = useIsAdmin();
+  return (
+    <Button asChild size="lg" className="rounded-full">
+      {isAdmin ? (
+        <Link to="/admin">Abrir o painel</Link>
+      ) : (
+        <Link to="/agendar">Agendar meu horário</Link>
+      )}
+    </Button>
+  );
+}
+
 function Home() {
   const { data } = useSuspenseQuery(catalogoQuery);
   const politica = lerPolitica(data.config);
@@ -94,9 +111,7 @@ function Home() {
             {STUDIO.subtitulo}
           </p>
           <div className="entrada mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg" className="rounded-full">
-              <Link to="/agendar">Agendar meu horário</Link>
-            </Button>
+            <BotaoAgendar />
             <Button
               asChild
               size="lg"
@@ -108,15 +123,18 @@ function Home() {
           </div>
         </div>
 
-        <div className="entrada-arco mx-auto aspect-[4/5] w-full max-w-72 rounded-t-full border border-gold/60 bg-card p-2 md:max-w-none">
-          <div className="flex h-full w-full items-center justify-center rounded-t-full bg-gold-soft/45">
+        <div className="relative mx-auto w-full max-w-72 md:max-w-88">
+          <div className="entrada-arco rounded-t-full border border-gold/60 bg-card p-2">
             <img
-              src={markAsset.url}
-              alt="Monograma Ruthe Cristina"
+              src={fotoVolume.url}
+              alt="Olho castanho com extensão de cílios Volume Brasileiro"
+              width={440}
+              height={482}
               fetchPriority="high"
-              className="entrada-monograma w-[68%] object-contain"
+              className="aspect-[4/5] w-full rounded-t-full object-cover"
             />
           </div>
+          <SeloMonograma className="entrada-monograma absolute -bottom-7 -left-5 w-28 md:-bottom-9 md:-left-12 md:w-36" />
         </div>
       </section>
 
@@ -255,9 +273,7 @@ function Home() {
             </p>
             <p className="mt-2 text-muted-foreground">{STUDIO.fechado}</p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="rounded-full">
-                <Link to="/agendar">Agendar meu horário</Link>
-              </Button>
+              <BotaoAgendar />
               <Button asChild size="lg" variant="outline" className="rounded-full border-gold">
                 <a
                   href={linkWhatsApp("Olá, Ruthe! Vim pelo site.")}

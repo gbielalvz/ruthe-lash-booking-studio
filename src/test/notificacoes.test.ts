@@ -68,17 +68,20 @@ describe("avisos imediatos", () => {
     });
     expect(admin.titulo).toBe("Novo horário aguardando Pix");
     expect(limpo(admin.mensagem)).toBe(
-      "Maria Souza Lima — Volume Brasileiro (Manutenção, fios na cor marrom), terça-feira, 5 de janeiro às 14:30. Sinal: R$ 25,00 (vence às 12:00).",
+      "Maria Souza Lima — Volume Brasileiro (Manutenção, fios marrons), terça-feira, 5 de janeiro às 14:30. Sinal: R$ 25,00 (vence às 12:00).",
     );
-    expect(admin.link).toBe("/admin?aba=agenda&data=2027-01-05");
-    expect(limpo(cliente.mensagem)).toContain("R$ 25,00 via Pix até 12:00");
+    expect(admin.link).toBe("/admin?aba=confirmar");
+    expect(cliente.titulo).toBe("Maria, seu horário está pré-reservado");
+    expect(limpo(cliente.mensagem)).toBe(
+      "Volume Brasileiro (Manutenção, fios marrons), terça-feira, 5 de janeiro às 14:30. Pague o sinal de R$ 25,00 via Pix até 12:00 para garantir.",
+    );
     expect(cliente.link).toBe(`/agendamento/${ID}`);
   });
 
   it("não menciona cor quando o serviço não tem", () => {
     const { admin } = avisoNovoAgendamento(semCor, { expiraISO: EXPIRA, possuiAlerta: false });
     expect(admin.mensagem).toContain("Brasileiro 6D (Aplicação),");
-    expect(admin.mensagem).not.toContain("fios na cor");
+    expect(admin.mensagem).not.toContain("fios");
   });
 
   it("acrescenta só o aviso genérico quando a ficha tem alerta, e só para a Ruthe", () => {
@@ -97,15 +100,21 @@ describe("avisos imediatos", () => {
     });
     expect(admin.titulo).toBe("Novo horário confirmado com crédito");
     expect(admin.mensagem).toContain("Sinal já pago.");
-    expect(cliente.mensagem).toBe("Te esperamos em terça-feira, 5 de janeiro às 14:30.");
+    expect(admin.link).toBe("/admin?aba=agenda&data=2027-01-05");
+    expect(cliente.titulo).toBe("Maria, seu horário está confirmado");
+    expect(cliente.mensagem).toBe(
+      "Volume Brasileiro (Manutenção, fios marrons), terça-feira, 5 de janeiro às 14:30. O sinal já está pago com o seu crédito. Te esperamos!",
+    );
   });
 
   it("conta um reagendamento como troca, com o horário antigo", () => {
-    const { admin } = avisoNovoAgendamento(comCor, {
+    const { admin, cliente } = avisoNovoAgendamento(comCor, {
       expiraISO: null,
       possuiAlerta: false,
       reagendadoDeISO: "2027-01-02T12:00:00.000Z",
     });
+    expect(cliente.titulo).toBe("Maria, seu novo horário está confirmado");
+    expect(cliente.mensagem).toContain("O sinal que você já pagou vale para este horário.");
     expect(admin.titulo).toBe("Horário reagendado");
     expect(admin.mensagem).toContain("Antes: sábado, 2 de janeiro às 09:00.");
   });
@@ -131,8 +140,61 @@ describe("avisos imediatos", () => {
   it("não avisa a Ruthe do cancelamento que ela mesma fez", () => {
     const r = avisoCancelamento(comCor, { por: "estudio", creditoAteISO: CREDITO_ATE });
     expect(r.admin).toBeNull();
-    expect(r.cliente.titulo).toBe("O estúdio precisou cancelar seu horário");
+    expect(r.cliente.titulo).toBe("Maria, o estúdio precisou cancelar seu horário");
     expect(r.cliente.link).toBe("/agendar");
+  });
+});
+
+describe("avisos da cliente pelo primeiro nome", () => {
+  const todos = (a: DadosAtendimento) => [
+    avisoNovoAgendamento(a, { expiraISO: EXPIRA, possuiAlerta: false }).cliente,
+    avisoNovoAgendamento(a, { expiraISO: null, possuiAlerta: false }).cliente,
+    avisoSinalConfirmado(a),
+    avisoCancelamento(a, { por: "cliente", creditoAteISO: null }).cliente,
+    avisoCancelamento(a, { por: "estudio", creditoAteISO: null }).cliente,
+    avisoExpirado(a).cliente,
+    avisoSinalVencendo(a, EXPIRA).cliente,
+    avisoLembrete24h(a),
+    avisoLembrete2h(a),
+    avisoCreditoVencendo(a, CREDITO_ATE),
+    avisoPosAtendimento(a),
+    avisoManutencao(a),
+  ];
+
+  it("todo título começa pelo nome dela", () => {
+    for (const aviso of todos({ ...comCor, nome: "MARIA SOUZA" }))
+      expect(aviso.titulo).toMatch(/^Maria, \p{Ll}/u);
+  });
+
+  it("sem nome no cadastro, a frase começa sozinha", () => {
+    for (const aviso of todos({ ...comCor, nome: " " })) expect(aviso.titulo).toMatch(/^\p{Lu}/u);
+  });
+
+  it("os lembretes dizem o dia, a hora e o serviço completo", () => {
+    expect(avisoLembrete24h(comCor)).toMatchObject({
+      titulo: "Maria, seu horário é amanhã, às 14:30",
+      mensagem:
+        "Volume Brasileiro (Manutenção, fios marrons), terça-feira, 5 de janeiro. Venha sem maquiagem nos olhos.",
+    });
+    const hoje = avisoLembrete2h(semCor);
+    expect(hoje.titulo).toBe("Maria, é hoje, às 14:30");
+    expect(hoje.mensagem).toContain("Brasileiro 6D (Aplicação). Retire as lentes");
+  });
+});
+
+describe("avisos da Ruthe abrem a tela certa", () => {
+  it("o que depende de confirmação leva à tela de confirmar", () => {
+    expect(avisoSinalVencendo(comCor, EXPIRA).admin.link).toBe("/admin?aba=confirmar");
+    expect(avisoExpirado(comCor).admin.link).toBe("/admin?aba=confirmar");
+  });
+
+  it("cancelamento e resumo levam ao dia na agenda", () => {
+    const dia = "/admin?aba=agenda&data=2027-01-05";
+    const r = avisoCancelamento(comCor, { por: "cliente", creditoAteISO: null });
+    expect(r.admin?.link).toBe(dia);
+    expect(avisoResumoDiario([{ inicioISO: comCor.inicioISO, possuiAlerta: false }])?.link).toBe(
+      dia,
+    );
   });
 });
 
@@ -157,7 +219,7 @@ describe("links de WhatsApp em 1 clique", () => {
     expect(href.startsWith("https://wa.me/5562999990000?text=")).toBe(true);
     const m = mensagemDe(href);
     expect(m).toContain("Olá, Maria!");
-    expect(m).toContain("*Volume Brasileiro (Manutenção, fios na cor marrom)*");
+    expect(m).toContain("*Volume Brasileiro (Manutenção, fios marrons)*");
     expect(m).toContain("terça-feira, 5 de janeiro às 14:30");
     expect(m).toContain("Restante no estúdio: R$ 75,00");
     for (const o of ORIENTACOES_PRE) expect(m).toContain(o);
@@ -273,7 +335,7 @@ describe("Telegram", () => {
   it("escapa HTML do nome da cliente", () => {
     const { admin } = avisoNovoAgendamento(
       { ...comCor, nome: '<a href="x">Ana</a> & Cia' },
-      { expiraISO: EXPIRA, possuiAlerta: false },
+      { expiraISO: null, possuiAlerta: false },
     );
     const t = textoTelegram(admin, ORIGEM);
     expect(t).toContain("&lt;a href=&quot;x&quot;&gt;Ana&lt;/a&gt; &amp; Cia");
@@ -308,5 +370,12 @@ describe("apoio", () => {
     expect(formatQuando("2027-01-01T12:00:00-03:00", agora)).toBe("01/01/2027");
   });
 
-  it("usa só o primeiro nome", () => expect(primeiroNome("  Maria  Souza ")).toBe("Maria"));
+  it.each([
+    ["  Maria  Souza ", "Maria"],
+    ["MARIA SOUZA", "Maria"],
+    ["ângela lima", "Ângela"],
+    ["ANA-PAULA", "Ana-Paula"],
+    ["McKenna Reis", "McKenna"],
+    ["   ", ""],
+  ])("primeiro nome de %j é %j", (nome, esperado) => expect(primeiroNome(nome)).toBe(esperado));
 });

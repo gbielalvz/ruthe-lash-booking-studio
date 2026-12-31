@@ -1,17 +1,19 @@
+import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, MessageCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { AgendamentoAdmin } from "@/lib/admin";
-import { type CorFio, hojeSP, somarDias, type TipoAtendimento } from "@/lib/agenda";
+import { supabase } from "@/integrations/supabase/client";
+import { type AgendamentoAdmin, dadosDoAtendimento } from "@/lib/admin";
+import { hojeSP, somarDias } from "@/lib/agenda";
 import {
-  type DadosAtendimento,
   linkWhatsAppConfirmacao,
   linkWhatsAppCredito,
   linkWhatsAppLembreteAmanha,
@@ -29,27 +31,23 @@ interface Opcao {
 }
 
 /** Mensagens prontas conforme a situação do agendamento. A Ruthe revisa e envia no WhatsApp. */
-export function MenuWhatsApp({
-  agendamento: a,
-  temManutencao,
-}: {
-  agendamento: AgendamentoAdmin;
-  temManutencao: boolean;
-}) {
+export function MenuWhatsApp({ agendamento: a }: { agendamento: AgendamentoAdmin }) {
+  // Só o atendimento concluído oferece o lembrete de manutenção.
+  const comManutencao = useQuery({
+    queryKey: ["admin-servicos-manutencao"],
+    enabled: a.status === "concluido",
+    staleTime: 300_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("servicos").select("id, preco_manutencao");
+      if (error) throw error;
+      return data.filter((s) => s.preco_manutencao !== null).map((s) => s.id);
+    },
+  });
   const telefone = a.cliente?.telefone ?? "";
   const conversa = telefoneParaWhatsApp(telefone);
   if (!conversa) return null;
 
-  const dados: DadosAtendimento = {
-    id: a.id,
-    nome: a.cliente?.nome ?? "",
-    servico: a.servico_nome,
-    tipo: a.tipo as TipoAtendimento,
-    cor: a.cor_fio as CorFio | null,
-    inicioISO: a.inicio,
-    precoTotal: Number(a.preco_total),
-    valorSinal: Number(a.valor_sinal),
-  };
+  const dados = dadosDoAtendimento(a);
   const origem = window.location.origin;
   const hoje = hojeSP();
   const opcoes: Opcao[] = [];
@@ -76,7 +74,7 @@ export function MenuWhatsApp({
       rotulo: "Enviar 10 cuidados pós",
       href: linkWhatsAppPosCuidados(telefone, dados),
     });
-    if (temManutencao)
+    if (comManutencao.data?.includes(a.servico_id))
       opcoes.push({
         rotulo: "Lembrar manutenção (18d)",
         href: linkWhatsAppManutencao(telefone, dados, origem),
@@ -96,7 +94,7 @@ export function MenuWhatsApp({
 
   if (opcoes.length === 0) {
     return (
-      <Button asChild size="sm" variant="outline" className="rounded-full">
+      <Button asChild variant="outline" className="h-11 rounded-full px-4 sm:px-5">
         <a href={conversa} target="_blank" rel="noopener noreferrer">
           <MessageCircle /> WhatsApp
         </a>
@@ -107,31 +105,35 @@ export function MenuWhatsApp({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" className="rounded-full">
-          <MessageCircle /> Enviar WhatsApp <ChevronDown />
+        <Button variant="outline" className="h-11 rounded-full px-4 sm:px-5">
+          <MessageCircle /> WhatsApp <ChevronDown className="max-sm:hidden" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-60">
-        {opcoes.map((o) =>
-          o.indisponivel || !o.href ? (
-            <DropdownMenuItem key={o.rotulo} disabled className="min-h-10 justify-between gap-4">
-              {o.rotulo}
-              <span className="text-xs">{o.indisponivel}</span>
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem key={o.rotulo} asChild className="min-h-10 cursor-pointer">
-              <a href={o.href} target="_blank" rel="noopener noreferrer">
+        <DropdownMenuGroup>
+          {opcoes.map((o) =>
+            o.indisponivel || !o.href ? (
+              <DropdownMenuItem key={o.rotulo} disabled className="min-h-11 justify-between gap-4">
                 {o.rotulo}
-              </a>
-            </DropdownMenuItem>
-          ),
-        )}
+                <span className="text-xs">{o.indisponivel}</span>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem key={o.rotulo} asChild className="min-h-11 cursor-pointer">
+                <a href={o.href} target="_blank" rel="noopener noreferrer">
+                  {o.rotulo}
+                </a>
+              </DropdownMenuItem>
+            ),
+          )}
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="min-h-10 cursor-pointer">
-          <a href={conversa} target="_blank" rel="noopener noreferrer">
-            Abrir conversa sem mensagem
-          </a>
-        </DropdownMenuItem>
+        <DropdownMenuGroup>
+          <DropdownMenuItem asChild className="min-h-11 cursor-pointer">
+            <a href={conversa} target="_blank" rel="noopener noreferrer">
+              Abrir conversa sem mensagem
+            </a>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

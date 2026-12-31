@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { textoDoErro } from "@/lib/erros";
 import { lerPolitica } from "@/lib/politica";
 
 export function PixTab() {
@@ -51,7 +52,7 @@ export function PixTab() {
         queryClient.invalidateQueries({ queryKey: ["pix-agendamento"] }),
       ]);
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   if (config.isPending) return <Carregando />;
@@ -72,7 +73,7 @@ export function PixTab() {
         salvar.mutate();
       }}
     >
-      <h3 className="text-3xl font-medium text-primary">Pix do sinal</h3>
+      <h2 className="text-3xl font-medium text-primary">Pix do sinal</h2>
       <p className="text-sm text-muted-foreground">
         Só quem tem um agendamento aguardando sinal vê esta chave, junto com o valor exato do sinal
         ({politica.sinal}) e o prazo de {politica.prazo} para pagar.

@@ -56,6 +56,7 @@ const { rodarNotificacoesProgramadas } = await import("@/lib/notificacoes-cron.s
 const { Route } = await import("@/routes/api/public/cron/notificacoes");
 const { processarCancelamento, processarNovoAgendamento } =
   await import("@/lib/notificacoes.server");
+const { origemDoSite } = await import("@/lib/origem.server");
 
 const ORIGEM = "https://site.exemplo";
 const telegram = vi.fn();
@@ -297,5 +298,20 @@ describe("acontecimentos na hora", () => {
     const novo = agendamento({ status: "pendente", expira_em: new Date().toISOString() });
     await expect(processarNovoAgendamento(novo as unknown as Ag, ORIGEM)).resolves.toBe(3);
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("token-de-teste");
+  });
+});
+
+describe("endereço usado nos links do Telegram", () => {
+  const agenda = new Request("https://endereco-da-agenda.exemplo/api/public/cron/notificacoes");
+
+  it("vale o endereço público informado pela Lovable", () => {
+    vi.stubEnv("LOVABLE_SITE_URL", "https://publico.exemplo/");
+    expect(origemDoSite(agenda)).toBe("https://publico.exemplo");
+  });
+
+  it("sem ele, usa o endereço que recebeu o pedido", () => {
+    vi.stubEnv("LOVABLE_SITE_URL", undefined);
+    expect(origemDoSite(agenda)).toBe("https://endereco-da-agenda.exemplo");
+    expect(origemDoSite(new Request("http://localhost:3000/admin"))).toBe("http://localhost:3000");
   });
 });

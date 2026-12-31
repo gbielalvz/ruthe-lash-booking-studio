@@ -6,6 +6,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CHAVE_AGENDA } from "@/lib/admin";
+import { textoDoErro } from "@/lib/erros";
 import { formatQuando, linkInterno } from "@/lib/notificacoes";
 import type { Notificacao } from "@/lib/notificacoes-db";
 import { escutarNotificacoes, marcarComoLida, notificacoesQuery } from "@/lib/notificacoes-queries";
@@ -28,6 +30,9 @@ export function NotificacoesBell({ userId }: { userId: string }) {
     if (!disponivel) return;
     return escutarNotificacoes(userId, (n) => {
       void queryClient.invalidateQueries({ queryKey: ["notificacoes", userId] });
+      // O aviso conta que um horário mudou: a tela aberta acompanha sem esperar.
+      for (const chave of [CHAVE_AGENDA, "meus-agendamentos", "agendamento"])
+        void queryClient.invalidateQueries({ queryKey: [chave] });
       const link = linkInterno(n.link);
       toast(n.titulo, {
         id: n.id,
@@ -101,7 +106,9 @@ export function NotificacoesBell({ userId }: { userId: string }) {
               size="sm"
               className="rounded-full"
               disabled={ler.isPending}
-              onClick={() => ler.mutate(undefined, { onError: (e) => void toast.error(e.message) })}
+              onClick={() =>
+                ler.mutate(undefined, { onError: (e) => void toast.error(textoDoErro(e)) })
+              }
             >
               Marcar todas como lidas
             </Button>

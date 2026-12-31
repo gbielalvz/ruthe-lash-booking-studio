@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { textoDoErro } from "@/lib/erros";
 import {
   type PreferenciasCliente,
   preferenciasQuery,
@@ -56,7 +57,7 @@ export function PreferenciasNotificacao({ userId }: { userId: string }) {
       queryClient.setQueryData(opcoes.queryKey, p);
       toast.success("Preferência salva.");
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   if (!prefs.data) return null;

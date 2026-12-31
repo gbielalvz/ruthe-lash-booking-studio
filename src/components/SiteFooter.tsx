@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { SoCliente } from "@/components/SoCliente";
 import { linkWhatsApp, STUDIO } from "@/lib/studio";
 
 export function SiteFooter() {
@@ -37,11 +38,13 @@ export function SiteFooter() {
             </li>
           </ul>
           <ul className="space-y-2">
-            <li>
-              <Link to="/agendar" className="underline-offset-4 hover:underline">
-                Agendar horário
-              </Link>
-            </li>
+            <SoCliente>
+              <li>
+                <Link to="/agendar" className="underline-offset-4 hover:underline">
+                  Agendar horário
+                </Link>
+              </li>
+            </SoCliente>
             <li>
               <Link to="/privacidade" className="underline-offset-4 hover:underline">
                 Privacidade e LGPD

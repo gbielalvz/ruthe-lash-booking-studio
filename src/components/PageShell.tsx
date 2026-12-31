@@ -1,16 +1,25 @@
 import type { ReactNode } from "react";
 
+import { PularParaConteudo } from "@/components/PularParaConteudo";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SoCliente } from "@/components/SoCliente";
 import { WhatsAppFab } from "@/components/WhatsAppFab";
 
 export function PageShell({ children, fab = true }: { children: ReactNode; fab?: boolean }) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      <PularParaConteudo />
       <SiteHeader />
-      <main className="flex-1">{children}</main>
+      <main id="conteudo" tabIndex={-1} className="flex-1 outline-none">
+        {children}
+      </main>
       <SiteFooter />
-      {fab && <WhatsAppFab />}
+      {fab && (
+        <SoCliente>
+          <WhatsAppFab />
+        </SoCliente>
+      )}
     </div>
   );
 }

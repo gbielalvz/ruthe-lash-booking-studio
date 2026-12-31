@@ -181,6 +181,9 @@ export const ROTULO_TIPO: Record<TipoAtendimento, string> = {
 
 export const ROTULO_COR: Record<CorFio, string> = { preto: "Preto", marrom: "Marrom" };
 
+/** No meio da frase: "Volume Brasileiro, aplicação, fios pretos". */
+export const FIOS_DA_COR: Record<CorFio, string> = { preto: "fios pretos", marrom: "fios marrons" };
+
 export function mensagemComprovante(a: {
   nome: string;
   servico: string;

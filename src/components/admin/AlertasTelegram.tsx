@@ -39,7 +39,7 @@ export function AlertasTelegram() {
 
   return (
     <section className="max-w-lg rounded-2xl border border-border bg-card p-5">
-      <h3 className="text-3xl font-medium text-primary">Alertas no iPhone</h3>
+      <h2 className="text-3xl font-medium text-primary">Alertas no iPhone</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
         Novos horários, cancelamentos e sinais perto de vencer chegam pelo Telegram, na tela
         bloqueada. Valem para todas as administradoras.

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, MessageCircle, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, MessageCircle, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Carregando } from "@/components/AcessoRestrito";
 import { lerDados, lerRespostas, PERGUNTAS } from "@/components/AnamneseForm";
+import { BotaoRemover } from "@/components/admin/BotaoRemover";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,10 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { telefoneParaWhatsApp } from "@/lib/notificacoes";
+import { formatTelefone } from "@/lib/painel";
 import { formatData, formatHora, ROTULO_TIPO, type TipoAtendimento } from "@/lib/agenda";
+import { textoDoErro } from "@/lib/erros";
+import { cn } from "@/lib/utils";
 
 const CAMPOS = [
   { k: "mapping", rotulo: "Mapping" },
@@ -81,6 +85,9 @@ export function ClientesTab({
       <div className="relative max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
+          type="search"
+          autoComplete="off"
+          spellCheck={false}
           className="pl-9"
           placeholder="Buscar por nome, telefone ou e-mail"
           aria-label="Buscar cliente"
@@ -114,7 +121,7 @@ export function ClientesTab({
                   {c.nome || "Sem nome"}
                 </span>
                 <span className="block truncate text-sm text-muted-foreground">
-                  {c.telefone || c.email || "Sem contato"}
+                  {formatTelefone(c.telefone) || c.email || "Sem contato"}
                 </span>
               </span>
               {c.possuiAlerta && (
@@ -185,7 +192,7 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
       setAgendamentoId("nenhum");
       await queryClient.invalidateQueries({ queryKey: ["admin-cliente", clienteId] });
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   const remover = useMutation({
@@ -197,7 +204,7 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
       toast.success("Registro removido.");
       await queryClient.invalidateQueries({ queryKey: ["admin-cliente", clienteId] });
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   if (detalhe.isPending) return <Carregando />;
@@ -228,11 +235,11 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
 
       <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
-          <h3 className="truncate text-3xl font-medium text-primary">
+          <h1 className="text-4xl font-medium leading-tight text-primary sm:text-5xl">
             {perfil.nome || "Cliente sem nome"}
-          </h3>
+          </h1>
           <p className="truncate text-sm text-muted-foreground">
-            {[perfil.telefone, perfil.email].filter(Boolean).join(" · ") ||
+            {[formatTelefone(perfil.telefone), perfil.email].filter(Boolean).join(", ") ||
               "Sem contato cadastrado"}
           </p>
         </div>
@@ -247,7 +254,7 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5 text-sm">
-          <h4 className="font-display text-2xl font-medium text-primary">Ficha de anamnese</h4>
+          <h2 className="font-display text-2xl font-medium text-primary">Ficha de anamnese</h2>
           {!ficha && (
             <p className="mt-3 text-muted-foreground">A cliente ainda não preencheu a ficha.</p>
           )}
@@ -268,7 +275,7 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                         ? formatData(`${dados.nascimento}T12:00:00-03:00`, "curta")
                         : "",
                     ],
-                    ["Telefone", dados.telefone],
+                    ["Telefone", formatTelefone(dados.telefone)],
                     ["E-mail", dados.email],
                     ["CPF", dados.cpf],
                     ["Profissão", dados.profissao],
@@ -284,18 +291,17 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
               <ul className="mt-4 space-y-1.5 border-t border-border pt-4">
                 {PERGUNTAS.map((p) => {
                   const r = respostas[p.chave];
-                  const risco = p.alerta && r?.resposta === true;
+                  const destaque =
+                    p.alerta && r?.resposta
+                      ? "font-semibold text-destructive"
+                      : "font-medium text-primary";
                   return (
-                    <li key={p.chave} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                    <li key={p.chave} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
                       <span className="text-muted-foreground">{p.texto}</span>
-                      <span
-                        className={
-                          risco ? "font-semibold text-destructive" : "font-medium text-primary"
-                        }
-                      >
-                        {r?.resposta ? "Sim" : "Não"}
-                        {r?.resposta && r.detalhe ? ` — ${r.detalhe}` : ""}
-                      </span>
+                      <span className={destaque}>{r?.resposta ? "Sim" : "Não"}</span>
+                      {r?.resposta && r.detalhe && (
+                        <span className={cn("col-span-2 break-words", destaque)}>{r.detalhe}</span>
+                      )}
                     </li>
                   );
                 })}
@@ -305,18 +311,20 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                   Outras informações: {respostas.outras_informacoes}
                 </p>
               )}
-              <p className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">
-                Procedimento: {ficha.autoriza_procedimento ? "autorizado" : "não autorizado"} · Uso
-                de imagem no Instagram:{" "}
-                <strong>{ficha.autoriza_imagem ? "autorizado" : "NÃO autorizado"}</strong> ·
-                Assinada em {formatData(ficha.assinado_em, "curta")}
-              </p>
+              <div className="mt-4 space-y-1 border-t border-border pt-4 text-xs text-muted-foreground">
+                <p>Procedimento: {ficha.autoriza_procedimento ? "autorizado" : "não autorizado"}</p>
+                <p>
+                  Uso de imagem no Instagram:{" "}
+                  <strong>{ficha.autoriza_imagem ? "autorizado" : "NÃO autorizado"}</strong>
+                </p>
+                <p>Assinada em {formatData(ficha.assinado_em, "curta")}</p>
+              </div>
             </>
           )}
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-5 text-sm">
-          <h4 className="font-display text-2xl font-medium text-primary">Atendimentos</h4>
+          <h2 className="font-display text-2xl font-medium text-primary">Atendimentos</h2>
           {agendamentos.length === 0 && (
             <p className="mt-3 text-muted-foreground">Nenhum agendamento.</p>
           )}
@@ -327,8 +335,8 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-primary">
-                    {a.servico_nome} · {ROTULO_TIPO[a.tipo as TipoAtendimento]}
+                  <p className="font-medium text-primary">
+                    {a.servico_nome} ({ROTULO_TIPO[a.tipo as TipoAtendimento]})
                   </p>
                   <p className="text-muted-foreground">
                     {formatData(a.inicio, "curta")} às {formatHora(a.inicio)}
@@ -342,7 +350,7 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-5">
-        <h4 className="font-display text-2xl font-medium text-primary">Prontuário técnico</h4>
+        <h2 className="font-display text-2xl font-medium text-primary">Prontuário técnico</h2>
         <p className="text-sm text-muted-foreground">Privado: somente você vê estes registros.</p>
         <form
           className="mt-4 space-y-4"
@@ -375,7 +383,7 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                     .filter((a) => a.status !== "cancelado")
                     .map((a) => (
                       <SelectItem key={a.id} value={a.id}>
-                        {formatData(a.inicio, "curta")} · {a.servico_nome}
+                        {formatData(a.inicio, "curta")}, {a.servico_nome}
                       </SelectItem>
                     ))}
                 </SelectContent>
@@ -408,17 +416,15 @@ function DetalheCliente({ clienteId, onVoltar }: { clienteId: string; onVoltar: 
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                     <p className="font-medium text-primary">
                       {formatData(r.created_at, "curta")}
-                      {ag ? ` · ${ag.servico_nome} em ${formatData(ag.inicio, "curta")}` : ""}
+                      {ag && `, sobre ${ag.servico_nome} de ${formatData(ag.inicio, "curta")}`}
                     </p>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Remover registro"
-                      disabled={remover.isPending}
-                      onClick={() => remover.mutate(r.id)}
-                    >
-                      <Trash2 className="text-destructive" />
-                    </Button>
+                    <BotaoRemover
+                      rotulo={`Remover registro de ${formatData(r.created_at, "curta")}`}
+                      titulo="Remover este registro?"
+                      texto="As anotações somem do prontuário e não podem ser recuperadas."
+                      ocupado={remover.isPending}
+                      onRemover={() => remover.mutate(r.id)}
+                    />
                   </div>
                   <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
                     {CAMPOS.filter((c) => r[c.k]).map((c) => (

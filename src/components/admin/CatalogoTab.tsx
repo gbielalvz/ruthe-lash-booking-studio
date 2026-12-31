@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Plus, Trash2 } from "lucide-react";
+import { ImagePlus, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Carregando } from "@/components/AcessoRestrito";
+import { BotaoRemover } from "@/components/admin/BotaoRemover";
 import { FotoServico } from "@/components/ServicoCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { enviarFoto, type GaleriaRow, type ServicoRow } from "@/lib/admin";
 import { calcularSinal, formatBRL, formatDuracao } from "@/lib/agenda";
+import { textoDoErro } from "@/lib/erros";
 import { lerPolitica } from "@/lib/politica";
 import { catalogoQuery } from "@/lib/queries";
 
@@ -140,9 +142,9 @@ export function CatalogoTab() {
   return (
     <div className="space-y-12">
       <section>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <h3 className="text-3xl font-medium text-primary">Serviços</h3>
+            <h2 className="text-3xl font-medium text-primary">Serviços</h2>
             <p className="text-sm text-muted-foreground">
               Preços, tempos e descrições aparecem no site assim que você salva.
             </p>
@@ -186,7 +188,7 @@ export function CatalogoTab() {
       </section>
 
       <section>
-        <h3 className="text-3xl font-medium text-primary">Galeria de resultados</h3>
+        <h2 className="text-3xl font-medium text-primary">Galeria de resultados</h2>
         <p className="text-sm text-muted-foreground">
           Fotos exibidas na página inicial. Publique apenas imagens de clientes que autorizaram o
           uso.
@@ -233,7 +235,7 @@ function EditorServico({
       toast.success(servico ? `${f.nome} atualizado.` : "Serviço criado.");
       await onSalvo();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   const foto = useMutation({
@@ -242,7 +244,7 @@ function EditorServico({
       set("foto_url", url);
       toast.success("Foto enviada. Clique em Salvar para publicar.");
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   const { percentual } = lerPolitica(useQuery(catalogoQuery).data?.config);
@@ -261,16 +263,19 @@ function EditorServico({
           <FotoServico servico={{ foto_url: f.foto_url, nome: "" }} />
         </span>
         <span className="min-w-0">
-          <span className="block truncate font-display text-2xl font-semibold text-primary">
+          <span className="block font-display text-2xl font-semibold leading-tight text-primary">
             {f.nome || "Novo serviço"}
           </span>
-          <span className="block truncate text-sm text-muted-foreground">
-            {Number.isFinite(precoNum) && f.preco_aplicacao ? formatBRL(precoNum) : "—"}
-            {Number.isInteger(durNum) && durNum > 0 ? ` · ${formatDuracao(durNum)} na agenda` : ""}
-            {Number.isFinite(precoNum) && f.preco_aplicacao
-              ? ` · sinal ${formatBRL(calcularSinal(precoNum, percentual))}`
-              : ""}
-          </span>
+          {Number.isFinite(precoNum) && f.preco_aplicacao && (
+            <span className="mt-0.5 block text-sm text-muted-foreground">
+              {formatBRL(precoNum)}, com sinal de {formatBRL(calcularSinal(precoNum, percentual))}
+            </span>
+          )}
+          {Number.isInteger(durNum) && durNum > 0 && (
+            <span className="block text-sm text-muted-foreground">
+              {formatDuracao(durNum)} na agenda
+            </span>
+          )}
         </span>
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${f.ativo ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
@@ -480,7 +485,7 @@ function Galeria({ fotos, onMudou }: { fotos: GaleriaRow[]; onMudou: () => Promi
       setTitulo("");
       await onMudou();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   const alternar = useMutation({
@@ -489,7 +494,7 @@ function Galeria({ fotos, onMudou }: { fotos: GaleriaRow[]; onMudou: () => Promi
       if (error) throw new Error(error.message);
     },
     onSuccess: onMudou,
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   const remover = useMutation({
@@ -509,7 +514,7 @@ function Galeria({ fotos, onMudou }: { fotos: GaleriaRow[]; onMudou: () => Promi
       toast.success("Foto removida da galeria.");
       await onMudou();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   return (
@@ -570,15 +575,13 @@ function Galeria({ fotos, onMudou }: { fotos: GaleriaRow[]; onMudou: () => Promi
                     Visível
                   </Label>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remover ${f.titulo || "foto"}`}
-                  disabled={remover.isPending}
-                  onClick={() => remover.mutate(f)}
-                >
-                  <Trash2 className="text-destructive" />
-                </Button>
+                <BotaoRemover
+                  rotulo={`Remover ${f.titulo || "foto"}`}
+                  titulo="Remover esta foto?"
+                  texto="Ela sai da galeria do site e não pode ser recuperada. Para só esconder, desligue “Visível”."
+                  ocupado={remover.isPending}
+                  onRemover={() => remover.mutate(f)}
+                />
               </div>
             </div>
           </li>

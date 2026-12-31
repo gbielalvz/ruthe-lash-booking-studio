@@ -23,6 +23,8 @@ async function exigirAdmin(contexto: Contexto): Promise<void> {
   if (!(await ehAdmin(contexto))) throw new Error("Acesso restrito à administradora.");
 }
 
+const origem = async () => (await import("./origem.server")).origemDoSite();
+
 /** Um aviso que falha só vai para o log: o agendamento já está salvo e não pode ser afetado. */
 async function semDerrubar(fn: () => Promise<unknown>): Promise<{ ok: boolean }> {
   try {
@@ -43,7 +45,7 @@ export const notificarNovoAgendamento = createServerFn({ method: "POST" })
       const s = await import("./notificacoes.server");
       const a = await s.buscarAgendamento(data.agendamentoId);
       if (!a || a.cliente_id !== context.userId) return;
-      await s.processarNovoAgendamento(a, s.origemDoSite());
+      await s.processarNovoAgendamento(a, await origem());
     }),
   );
 
@@ -69,7 +71,7 @@ export const notificarCancelamento = createServerFn({ method: "POST" })
       const s = await import("./notificacoes.server");
       const a = await s.buscarAgendamento(data.agendamentoId);
       if (!a || (a.cliente_id !== context.userId && !(await ehAdmin(context)))) return;
-      await s.processarCancelamento(a, s.origemDoSite());
+      await s.processarCancelamento(a, await origem());
     }),
   );
 
@@ -120,8 +122,8 @@ export const testarTelegramAdmin = createServerFn({ method: "POST" })
       {
         titulo: "Alerta de teste",
         mensagem: "Tudo certo! Os avisos da agenda vão chegar por aqui.",
-        link: "/admin?aba=agenda",
+        link: "/admin?aba=confirmar",
       },
-      s.origemDoSite(),
+      await origem(),
     );
   });

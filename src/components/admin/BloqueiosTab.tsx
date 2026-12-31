@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Carregando } from "@/components/AcessoRestrito";
+import { BotaoRemover } from "@/components/admin/BotaoRemover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
+import { bloqueiosQuery } from "@/lib/admin";
 import { formatDataDia, hojeSP } from "@/lib/agenda";
+import { textoDoErro } from "@/lib/erros";
 
 export function BloqueiosTab() {
   const queryClient = useQueryClient();
@@ -20,20 +22,7 @@ export function BloqueiosTab() {
   const [fim, setFim] = useState("13:00");
   const [motivo, setMotivo] = useState("");
 
-  const bloqueios = useQuery({
-    queryKey: ["admin-bloqueios"],
-    queryFn: async () => {
-      const { data: rows, error } = await supabase
-        .from("bloqueios_agenda")
-        .select("*")
-        .gte("data", hoje)
-        .order("data")
-        .order("hora_inicio", { nullsFirst: true })
-        .limit(500);
-      if (error) throw error;
-      return rows;
-    },
-  });
+  const bloqueios = useQuery(bloqueiosQuery(hoje));
 
   const invalidar = () =>
     Promise.all([queryClient.invalidateQueries({ queryKey: ["admin-bloqueios"] }), queryClient.invalidateQueries({ queryKey: ["ocupados"] })]);
@@ -56,7 +45,7 @@ export function BloqueiosTab() {
       setMotivo("");
       await invalidar();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   const remover = useMutation({
@@ -68,7 +57,7 @@ export function BloqueiosTab() {
       toast.success("Bloqueio removido.");
       await invalidar();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
   return (
@@ -80,7 +69,7 @@ export function BloqueiosTab() {
           criar.mutate();
         }}
       >
-        <h3 className="text-2xl font-medium text-primary">Novo bloqueio</h3>
+        <h2 className="text-2xl font-medium text-primary">Novo bloqueio</h2>
         <p className="text-sm text-muted-foreground">Use para folgas, almoço ou dias de curso. Agendamentos já marcados não são alterados.</p>
         <div className="space-y-1.5">
           <Label htmlFor="bloq-data">Data</Label>
@@ -112,7 +101,7 @@ export function BloqueiosTab() {
       </form>
 
       <div>
-        <h3 className="text-2xl font-medium text-primary">Bloqueios futuros</h3>
+        <h2 className="text-2xl font-medium text-primary">Bloqueios futuros</h2>
         {bloqueios.isPending && <Carregando />}
         {bloqueios.isError && <p role="alert" className="mt-3 text-sm text-destructive">Não foi possível carregar os bloqueios.</p>}
         {bloqueios.isSuccess && bloqueios.data.length === 0 && (
@@ -124,13 +113,17 @@ export function BloqueiosTab() {
               <div className="min-w-0">
                 <p className="font-medium first-letter:uppercase text-primary">{formatDataDia(b.data)}</p>
                 <p className="truncate text-sm text-muted-foreground">
-                  {b.dia_inteiro ? "Dia inteiro" : `${(b.hora_inicio ?? "").slice(0, 5)} às ${(b.hora_fim ?? "").slice(0, 5)}`}
-                  {b.motivo ? ` · ${b.motivo}` : ""}
+                  {b.dia_inteiro ? "Dia inteiro" : `Das ${(b.hora_inicio ?? "").slice(0, 5)} às ${(b.hora_fim ?? "").slice(0, 5)}`}
+                  {b.motivo && `: ${b.motivo}`}
                 </p>
               </div>
-              <Button variant="ghost" size="icon" aria-label="Remover bloqueio" disabled={remover.isPending} onClick={() => remover.mutate(b.id)}>
-                <Trash2 className="text-destructive" />
-              </Button>
+              <BotaoRemover
+                rotulo={`Remover bloqueio de ${formatDataDia(b.data)}`}
+                titulo="Remover este bloqueio?"
+                texto="O horário volta a ficar livre para as clientes agendarem no site."
+                ocupado={remover.isPending}
+                onRemover={() => remover.mutate(b.id)}
+              />
             </li>
           ))}
         </ul>

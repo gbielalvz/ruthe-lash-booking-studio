@@ -11,6 +11,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import { textoDoErro } from "@/lib/erros";
+import { cn } from "@/lib/utils";
 
 export const PERGUNTAS = [
   { chave: "rimel", texto: "Está usando rímel?", alerta: false, detalhe: null },
@@ -141,11 +143,12 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
       toast.success("Ficha de anamnese salva.");
       onSalvo?.();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível salvar a ficha."),
+    onError: (e) => toast.error(textoDoErro(e)),
   });
 
-  function enviar(e: React.FormEvent) {
+  function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     const novos: Record<string, string> = {};
     const r = dadosSchema.safeParse(dados);
     if (!r.success) {
@@ -161,6 +164,12 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
     setErros(novos);
     if (Object.keys(novos).length > 0) {
       toast.error("Revise os campos destacados.");
+      // A ficha é longa e o botão fica no fim: leva a cliente ao primeiro campo com erro.
+      requestAnimationFrame(() => {
+        const primeiro = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+        primeiro?.focus({ preventScroll: true });
+        primeiro?.scrollIntoView({ block: "center" });
+      });
       return;
     }
     salvar.mutate();
@@ -174,9 +183,14 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
         value={dados[k]}
         onChange={(e) => setDados((d) => ({ ...d, [k]: e.target.value }))}
         aria-invalid={!!erros[k]}
+        aria-describedby={erros[k] ? `erro-${k}` : undefined}
         {...extra}
       />
-      {erros[k] && <p className="text-xs text-destructive">{erros[k]}</p>}
+      {erros[k] && (
+        <p id={`erro-${k}`} className="text-sm text-destructive">
+          {erros[k]}
+        </p>
+      )}
     </div>
   );
 
@@ -200,13 +214,21 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
         {PERGUNTAS.map((p) => {
           const r = respostas[p.chave];
           return (
-            <div key={p.chave} className="rounded-xl border border-border bg-background/60 p-4">
+            <div
+              key={p.chave}
+              className={cn(
+                "rounded-xl border bg-background/60 p-4",
+                erros[p.chave] ? "border-destructive" : "border-border",
+              )}
+            >
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
                 <p id={`q-${p.chave}`} className="text-sm font-medium text-foreground">
                   {p.texto}
                 </p>
                 <RadioGroup
                   aria-labelledby={`q-${p.chave}`}
+                  aria-invalid={!!erros[p.chave]}
+                  aria-describedby={erros[p.chave] ? `erro-${p.chave}` : undefined}
                   className="flex gap-4"
                   value={r === undefined ? "" : r.resposta ? "sim" : "nao"}
                   onValueChange={(v) =>
@@ -233,7 +255,11 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
                   onChange={(e) => setRespostas((prev) => ({ ...prev, [p.chave]: { resposta: true, detalhe: e.target.value } }))}
                 />
               )}
-              {erros[p.chave] && <p className="mt-2 text-xs text-destructive">{erros[p.chave]}</p>}
+              {erros[p.chave] && (
+                <p id={`erro-${p.chave}`} className="mt-2 text-sm text-destructive">
+                  {erros[p.chave]}
+                </p>
+              )}
             </div>
           );
         })}
@@ -251,13 +277,24 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
       <fieldset className="space-y-4">
         <legend className="font-display text-2xl font-medium text-primary">Termos de ciência</legend>
         <div className="flex items-start gap-3">
-          <Checkbox id="aut-proc" checked={autorizaProcedimento} onCheckedChange={(v) => setAutorizaProcedimento(v === true)} className="mt-0.5" />
+          <Checkbox
+            id="aut-proc"
+            checked={autorizaProcedimento}
+            onCheckedChange={(v) => setAutorizaProcedimento(v === true)}
+            aria-invalid={!!erros["autoriza"]}
+            aria-describedby={erros["autoriza"] ? "erro-autoriza" : undefined}
+            className="mt-0.5"
+          />
           <Label htmlFor="aut-proc" className="text-sm font-normal leading-relaxed">
             <strong>Obrigatório.</strong> Declaro que as informações acima são verdadeiras, autorizo a realização do
             procedimento e me comprometo a seguir os cuidados pós-procedimento.
           </Label>
         </div>
-        {erros["autoriza"] && <p className="text-xs text-destructive">{erros["autoriza"]}</p>}
+        {erros["autoriza"] && (
+          <p id="erro-autoriza" className="text-sm text-destructive">
+            {erros["autoriza"]}
+          </p>
+        )}
         <div className="flex items-start gap-3">
           <Checkbox id="aut-img" checked={autorizaImagem} onCheckedChange={(v) => setAutorizaImagem(v === true)} className="mt-0.5" />
           <Label htmlFor="aut-img" className="text-sm font-normal leading-relaxed">

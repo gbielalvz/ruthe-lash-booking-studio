@@ -2,13 +2,13 @@
 // Nenhum texto daqui leva detalhe da ficha de anamnese nem a chave Pix.
 import {
   type CorFio,
+  FIOS_DA_COR,
   formatBRL,
   formatData,
   formatHora,
   FUSO,
   hojeSP,
   restanteNoEstudio,
-  ROTULO_COR,
   ROTULO_TIPO,
   somarDias,
   type TipoAtendimento,
@@ -57,8 +57,17 @@ export const LINK_CUIDADOS = "/minha-conta#cuidados-pos";
 const LEMBRETES_DE = 8 * 60;
 const LEMBRETES_ATE = 20 * 60 + 30;
 
+/** Quem digitou tudo em maiúsculas ou minúsculas também é chamada pelo nome certo: "ANA" vira "Ana". */
 export function primeiroNome(nome: string): string {
-  return nome.trim().split(/\s+/)[0] ?? "";
+  const p = nome.trim().split(/\s+/)[0] ?? "";
+  if (p !== p.toUpperCase() && p !== p.toLowerCase()) return p;
+  return p.toLowerCase().replace(/(^|[-'’])\p{L}/gu, (inicial) => inicial.toUpperCase());
+}
+
+/** "Ana, seu horário está garantido". Sem nome no cadastro, a frase começa sozinha. */
+function chamar(a: DadosAtendimento, frase: string): string {
+  const p = primeiroNome(a.nome);
+  return p ? `${p}, ${frase}` : frase.charAt(0).toUpperCase() + frase.slice(1);
 }
 
 /** Minutos desde a meia-noite em Brasília (UTC-03:00 fixo). */
@@ -87,9 +96,9 @@ function quando(iso: string): string {
   return `${formatDia(iso)} às ${formatHora(iso)}`;
 }
 
-/** Ex.: "Volume Brasileiro (Manutenção, fios na cor marrom)". */
+/** Ex.: "Volume Brasileiro (Manutenção, fios marrons)". */
 export function descreverServico(a: Pick<DadosAtendimento, "servico" | "tipo" | "cor">): string {
-  const cor = a.cor ? `, fios na cor ${ROTULO_COR[a.cor].toLowerCase()}` : "";
+  const cor = a.cor ? `, ${FIOS_DA_COR[a.cor]}` : "";
   return `${a.servico} (${ROTULO_TIPO[a.tipo]}${cor})`;
 }
 
@@ -107,9 +116,12 @@ export function linkInterno(link: string | null): string | null {
   return link && /^\/(?![/\\])/.test(link) ? link : null;
 }
 
+const LINK_CONFIRMAR = "/admin?aba=confirmar";
 const linkAgendamento = (id: string) => `/agendamento/${id}`;
 const linkAgenda = (inicioISO: string) => `/admin?aba=agenda&data=${hojeSP(new Date(inicioISO))}`;
 const nomeCompleto = (a: DadosAtendimento) => a.nome.trim() || "Cliente sem nome";
+/** Ex.: "Volume Brasileiro (Manutenção, fios marrons), terça-feira, 5 de janeiro às 14:30." */
+const oQueEQuando = (a: DadosAtendimento) => `${descreverServico(a)}, ${quando(a.inicioISO)}.`;
 
 // ---------------------------------------------------------------------------
 // Avisos imediatos
@@ -141,21 +153,32 @@ export function avisoNovoAgendamento(
       tipo: "novo_agendamento",
       titulo,
       mensagem: [
-        `${nomeCompleto(a)} — ${descreverServico(a)}, ${quando(a.inicioISO)}.`,
+        `${nomeCompleto(a)} — ${oQueEQuando(a)}`,
         o.reagendadoDeISO ? `Antes: ${quando(o.reagendadoDeISO)}.` : null,
         situacao,
         o.possuiAlerta ? AVISO_FICHA : null,
       ]
         .filter(Boolean)
         .join(" "),
-      link: linkAgenda(a.inicioISO),
+      link: pendente ? LINK_CONFIRMAR : linkAgenda(a.inicioISO),
     },
     cliente: {
       tipo: "novo_agendamento",
-      titulo: pendente ? "Pré-reserva criada" : "Horário confirmado com seu crédito",
+      titulo: chamar(
+        a,
+        pendente
+          ? "seu horário está pré-reservado"
+          : o.reagendadoDeISO
+            ? "seu novo horário está confirmado"
+            : "seu horário está confirmado",
+      ),
       mensagem: o.expiraISO
-        ? `Pague o sinal de ${formatBRL(a.valorSinal)} via Pix até ${formatHora(o.expiraISO)} para garantir seu horário.`
-        : `Te esperamos em ${quando(a.inicioISO)}.`,
+        ? `${oQueEQuando(a)} Pague o sinal de ${formatBRL(a.valorSinal)} via Pix até ${formatHora(o.expiraISO)} para garantir.`
+        : `${oQueEQuando(a)} ${
+            o.reagendadoDeISO
+              ? "O sinal que você já pagou vale para este horário."
+              : "O sinal já está pago com o seu crédito."
+          } Te esperamos!`,
       link: linkAgendamento(a.id),
     },
   };
@@ -164,8 +187,8 @@ export function avisoNovoAgendamento(
 export function avisoSinalConfirmado(a: DadosAtendimento): Aviso {
   return {
     tipo: "agendamento_confirmado",
-    titulo: "Sinal confirmado",
-    mensagem: `Seu horário (${a.servico}, ${quando(a.inicioISO)}) está garantido. Restante no estúdio: ${formatBRL(restanteNoEstudio(a.precoTotal, a.valorSinal))}. Confira as orientações pré-atendimento.`,
+    titulo: chamar(a, "seu horário está garantido"),
+    mensagem: `Sinal confirmado. ${oQueEQuando(a)} Restante no estúdio: ${formatBRL(restanteNoEstudio(a.precoTotal, a.valorSinal))}. Confira as orientações pré-atendimento.`,
     link: linkAgendamento(a.id),
   };
 }
@@ -189,9 +212,13 @@ export function avisoCancelamento(
         : null,
     cliente: {
       tipo: "cancelamento",
-      titulo:
-        o.por === "cliente" ? "Agendamento cancelado" : "O estúdio precisou cancelar seu horário",
-      mensagem: [`${a.servico}, ${quando(a.inicioISO)}.`, credito].filter(Boolean).join(" "),
+      titulo: chamar(
+        a,
+        o.por === "cliente"
+          ? "seu horário foi cancelado"
+          : "o estúdio precisou cancelar seu horário",
+      ),
+      mensagem: [oQueEQuando(a), credito].filter(Boolean).join(" "),
       link: o.por === "estudio" || credito ? "/agendar" : "/minha-conta",
     },
   };
@@ -207,12 +234,12 @@ export function avisoExpirado(a: DadosAtendimento): { admin: Aviso; cliente: Avi
       tipo: "expirado",
       titulo: "Reserva expirada",
       mensagem: `${nomeCompleto(a)} não teve o sinal confirmado a tempo. ${a.servico}, ${quando(a.inicioISO)}, voltou a ficar livre.`,
-      link: linkAgenda(a.inicioISO),
+      link: LINK_CONFIRMAR,
     },
     cliente: {
       tipo: "expirado",
-      titulo: "O prazo do sinal terminou",
-      mensagem: `O horário de ${a.servico} em ${quando(a.inicioISO)} foi liberado. Se você já pagou, envie o comprovante para a Ruthe pelo WhatsApp.`,
+      titulo: chamar(a, "o prazo do sinal terminou"),
+      mensagem: `Seu horário foi liberado: ${oQueEQuando(a)} Se você já pagou, envie o comprovante para a Ruthe pelo WhatsApp.`,
       link: "/agendar",
     },
   };
@@ -227,12 +254,12 @@ export function avisoSinalVencendo(
       tipo: "sinal_vencendo",
       titulo: "Sinal prestes a vencer",
       mensagem: `${nomeCompleto(a)} — ${a.servico}, ${quando(a.inicioISO)}. O prazo termina às ${formatHora(expiraISO)}. Se o Pix já caiu, confirme no painel.`,
-      link: linkAgenda(a.inicioISO),
+      link: LINK_CONFIRMAR,
     },
     cliente: {
       tipo: "sinal_vencendo",
-      titulo: "Seu horário ainda não está garantido",
-      mensagem: `Pague o sinal de ${formatBRL(a.valorSinal)} e envie o comprovante até ${formatHora(expiraISO)} para não perder ${quando(a.inicioISO)}.`,
+      titulo: chamar(a, "seu horário ainda não está garantido"),
+      mensagem: `${oQueEQuando(a)} Pague o sinal de ${formatBRL(a.valorSinal)} e envie o comprovante até ${formatHora(expiraISO)} para não perder a vaga.`,
       link: linkAgendamento(a.id),
     },
   };
@@ -241,8 +268,8 @@ export function avisoSinalVencendo(
 export function avisoLembrete24h(a: DadosAtendimento): Aviso {
   return {
     tipo: "lembrete_24h",
-    titulo: "Seu horário está chegando",
-    mensagem: `${a.servico}, ${quando(a.inicioISO)}. Venha sem maquiagem nos olhos.`,
+    titulo: chamar(a, `seu horário é amanhã, às ${formatHora(a.inicioISO)}`),
+    mensagem: `${descreverServico(a)}, ${formatDia(a.inicioISO)}. Venha sem maquiagem nos olhos.`,
     link: linkAgendamento(a.id),
   };
 }
@@ -250,8 +277,8 @@ export function avisoLembrete24h(a: DadosAtendimento): Aviso {
 export function avisoLembrete2h(a: DadosAtendimento): Aviso {
   return {
     tipo: "lembrete_2h",
-    titulo: `É hoje, às ${formatHora(a.inicioISO)}`,
-    mensagem: `${a.servico}. Retire as lentes de contato antes de iniciar. ${STUDIO.endereco}.`,
+    titulo: chamar(a, `é hoje, às ${formatHora(a.inicioISO)}`),
+    mensagem: `${descreverServico(a)}. Retire as lentes de contato antes de iniciar. ${STUDIO.endereco}.`,
     link: linkAgendamento(a.id),
   };
 }
@@ -259,17 +286,16 @@ export function avisoLembrete2h(a: DadosAtendimento): Aviso {
 export function avisoCreditoVencendo(a: DadosAtendimento, ateISO: string): Aviso {
   return {
     tipo: "credito_vencendo",
-    titulo: "Seu crédito está perto de vencer",
+    titulo: chamar(a, "seu crédito está perto de vencer"),
     mensagem: `Você tem ${formatBRL(a.valorSinal)} para remarcar até ${formatData(ateISO, "curta")}.`,
     link: "/agendar",
   };
 }
 
 export function avisoPosAtendimento(a: DadosAtendimento): Aviso {
-  const nome = primeiroNome(a.nome);
   return {
     tipo: "pos_atendimento",
-    titulo: nome ? `${nome}, cuide bem dos seus cílios` : "Cuide bem dos seus cílios",
+    titulo: chamar(a, "cuide bem dos seus cílios"),
     mensagem: "Veja os 10 cuidados que ajudam a sua extensão a durar mais.",
     link: LINK_CUIDADOS,
   };
@@ -278,8 +304,8 @@ export function avisoPosAtendimento(a: DadosAtendimento): Aviso {
 export function avisoManutencao(a: DadosAtendimento): Aviso {
   return {
     tipo: "lembrete_manutencao",
-    titulo: "Está na hora da manutenção",
-    mensagem: `A janela ideal para manter ${a.servico} é de 15 a 20 dias. Escolha o seu horário.`,
+    titulo: chamar(a, "está na hora da manutenção"),
+    mensagem: `A janela ideal para a manutenção do seu ${a.servico} é de 15 a 20 dias. Escolha o seu horário.`,
     link: "/agendar",
   };
 }

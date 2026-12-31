@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { lovable } from "@/integrations/lovable-client";
+import { textoDoErro } from "@/lib/erros";
 import { LOCALE_AUTH } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ export function EntrarButton({ callbackURL, children, className, ...rest }: Auth
           <Button {...rest} className={className} {...props}>
             {pending ? "Abrindo…" : (children ?? "Entrar")}
           </Button>
-          {error && <Erro mensagem={error.message} />}
+          {error && <Erro mensagem={textoDoErro(error)} />}
         </span>
       )}
     />
@@ -64,7 +65,7 @@ export function CriarContaButton({ callbackURL, children, className, ...rest }: 
           <Button {...rest} className={className} {...props}>
             {pending ? "Abrindo…" : (children ?? "Criar conta")}
           </Button>
-          {error && <Erro mensagem={error.message} />}
+          {error && <Erro mensagem={textoDoErro(error)} />}
         </span>
       )}
     />
@@ -85,7 +86,7 @@ export function SairButton({ className }: { className?: string }) {
           <Button variant="ghost" size="sm" className={className} {...props}>
             Sair
           </Button>
-          {error && <Erro mensagem={error.message} />}
+          {error && <Erro mensagem={textoDoErro(error)} />}
         </>
       )}
     />
@@ -102,7 +103,7 @@ export function GerenciarContaButton({ className }: { className?: string }) {
           <Button variant="ghost" size="sm" className={className} {...props}>
             Gerenciar conta
           </Button>
-          {error && <Erro mensagem={error.message} />}
+          {error && <Erro mensagem={textoDoErro(error)} />}
         </>
       )}
     />

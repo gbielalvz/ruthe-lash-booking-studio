@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/public/cron/notificacoes")({
         const { authenticateCronRequest } = await import("@/integrations/supabase/cron-auth");
         const negado = await authenticateCronRequest(request);
         if (negado) return negado;
-        const { origemDoSite } = await import("@/lib/notificacoes.server");
+        const { origemDoSite } = await import("@/lib/origem.server");
         const { rodarNotificacoesProgramadas } = await import("@/lib/notificacoes-cron.server");
         try {
           const resultado = await rodarNotificacoesProgramadas(origemDoSite(request));

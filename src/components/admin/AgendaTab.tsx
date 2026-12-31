@@ -1,30 +1,34 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { Carregando } from "@/components/AcessoRestrito";
-import { MenuWhatsApp } from "@/components/admin/MenuWhatsApp";
+import {
+  AlertaFicha,
+  BotoesDoAtendimento,
+  descreverAtendimento,
+  ErroAoCarregar,
+  EsqueletoDaLista,
+  nomeDaCliente,
+  ObservacaoCliente,
+} from "@/components/admin/Atendimento";
+import { TituloDaAba } from "@/components/admin/PainelShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
-import type { TablesUpdate } from "@/integrations/supabase/types";
-import { type AgendamentoAdmin, listarAgendaAdmin } from "@/lib/admin";
+import { Calendar } from "@/components/ui/calendar";
 import {
-  type CorFio,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { type AcoesAgenda, useAcoesAgenda } from "@/hooks/use-acoes-agenda";
+import { useRelogio } from "@/hooks/use-relogio";
+import { agendaQuery, type AgendamentoAdmin, bloqueiosQuery } from "@/lib/admin";
+import {
   diaDaSemana,
   formatBRL,
   formatData,
@@ -32,18 +36,40 @@ import {
   formatHora,
   hojeSP,
   restanteNoEstudio,
-  ROTULO_COR,
-  ROTULO_TIPO,
   somarDias,
-  type TipoAtendimento,
 } from "@/lib/agenda";
-import { notificarCancelamento, notificarSinalConfirmado } from "@/lib/notificacoes.functions";
+import {
+  DIAS_NA_FAIXA,
+  type DiaDaFaixa,
+  diaVazio,
+  montarFaixa,
+  nomearDia,
+  resumirAtendimentos,
+} from "@/lib/painel";
 import { cn } from "@/lib/utils";
 
-type Visao = "hoje" | "semana" | "mes";
+export type VisaoAgenda = "dia" | "semana" | "mes";
 
-function intervalo(visao: Visao, ref: string): { de: string; ate: string } {
-  if (visao === "hoje") return { de: ref, ate: ref };
+/** O que fica no endereço da página. Sem `data`, a agenda acompanha o dia de hoje. */
+export interface BuscaAgenda {
+  data?: string;
+  visao?: Exclude<VisaoAgenda, "dia">;
+}
+
+const VISOES = [
+  { id: "dia", rotulo: "Dia" },
+  { id: "semana", rotulo: "Semana" },
+  { id: "mes", rotulo: "Mês" },
+] as const;
+
+const TEXTO_DIA_VAZIO = {
+  Livre: "Nenhum horário marcado para este dia.",
+  Bloqueado: "Você bloqueou este dia. Nenhum horário marcado.",
+  Fechado: "O estúdio não abre neste dia.",
+} as const;
+
+function intervalo(visao: VisaoAgenda, ref: string): { de: string; ate: string } {
+  if (visao === "dia") return { de: ref, ate: ref };
   if (visao === "semana") {
     const de = somarDias(ref, -((diaDaSemana(ref) + 6) % 7));
     return { de, ate: somarDias(de, 6) };
@@ -54,396 +80,375 @@ function intervalo(visao: Visao, ref: string): { de: string; ate: string } {
   return { de: `${prefixo}01`, ate: `${prefixo}${String(ultimo).padStart(2, "0")}` };
 }
 
-function mover(visao: Visao, ref: string, sentido: 1 | -1): string {
-  if (visao === "hoje") return somarDias(ref, sentido);
+function mover(visao: VisaoAgenda, ref: string, sentido: 1 | -1): string {
+  if (visao === "dia") return somarDias(ref, sentido);
   if (visao === "semana") return somarDias(ref, 7 * sentido);
   const [ano = 0, mes = 1] = ref.split("-").map(Number);
-  const d = new Date(Date.UTC(ano, mes - 1 + sentido, 1, 15));
-  return d.toISOString().slice(0, 10);
+  return new Date(Date.UTC(ano, mes - 1 + sentido, 1, 15)).toISOString().slice(0, 10);
 }
 
-/** `dataInicial` vem do link de uma notificação e abre a agenda no dia do atendimento. */
-export function AgendaTab({ dataInicial }: { dataInicial?: string | undefined }) {
-  const queryClient = useQueryClient();
-  const [visao, setVisao] = useState<Visao>("hoje");
-  const [ref, setRef] = useState(() => dataInicial ?? hojeSP());
+function tituloDoPeriodo(visao: "semana" | "mes", de: string, ate: string): string {
+  if (visao === "semana")
+    return `${formatDataDia(de, "curta").slice(0, 5)} a ${formatDataDia(ate, "curta")}`;
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${de}T12:00:00Z`));
+}
+
+export function AgendaTab({
+  data,
+  visao = "dia",
+  onMudar,
+}: {
+  data: string | undefined;
+  visao: VisaoAgenda | undefined;
+  onMudar: (busca: BuscaAgenda) => void;
+}) {
+  const agora = useRelogio();
+  const hoje = hojeSP(agora);
+  const acoes = useAcoesAgenda();
   const [mostrarCancelados, setMostrarCancelados] = useState(false);
-  const [cancelando, setCancelando] = useState<AgendamentoAdmin | null>(null);
-  const [gerarCredito, setGerarCredito] = useState(true);
+  const ref = data ?? hoje;
+  const fimDaFaixa = somarDias(hoje, DIAS_NA_FAIXA - 1);
   const { de, ate } = intervalo(visao, ref);
 
-  const agenda = useQuery({
-    queryKey: ["admin-agenda", de, ate],
-    queryFn: () => listarAgendaAdmin(de, ate),
-    refetchInterval: 60_000,
-  });
-  const servicos = useQuery({
-    queryKey: ["admin-servicos-manutencao"],
-    staleTime: 300_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("servicos").select("id, preco_manutencao");
-      if (error) throw error;
-      return new Set(data.filter((s) => s.preco_manutencao !== null).map((s) => s.id));
-    },
-  });
+  // A faixa já traz os próximos dias: trocar de dia dentro dela não espera a rede.
+  const naFaixa = visao === "dia" && ref >= hoje && ref <= fimDaFaixa;
+  const proximos = useQuery({ ...agendaQuery(hoje, fimDaFaixa), enabled: visao === "dia" });
+  const periodo = useQuery({ ...agendaQuery(de, ate), enabled: !naFaixa });
+  const consulta = naFaixa ? proximos : periodo;
+  const { data: bloqueios = [] } = useQuery(bloqueiosQuery(hoje));
 
-  const atualizar = useMutation({
-    mutationFn: async ({
-      id,
-      patch,
-    }: {
-      id: string;
-      patch: TablesUpdate<"agendamentos">;
-      mensagem: string;
-      avisar?: typeof notificarCancelamento;
-    }) => {
-      const { error } = await supabase.from("agendamentos").update(patch).eq("id", id);
-      if (error) {
-        throw new Error(
-          error.code === "23P01"
-            ? "Este horário já foi ocupado por outro agendamento."
-            : error.message,
-        );
-      }
-    },
-    onSuccess: async (_d, v) => {
-      toast.success(v.mensagem);
-      // Aviso à cliente em segundo plano; se falhar, a rotina programada recupera.
-      if (v.avisar) void v.avisar({ data: { agendamentoId: v.id } }).catch(() => undefined);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["admin-agenda"] }),
-        queryClient.invalidateQueries({ queryKey: ["admin-cliente"] }),
-        queryClient.invalidateQueries({ queryKey: ["ocupados"] }),
-      ]);
-    },
-    onError: (e) => toast.error(e.message),
-  });
+  const doPeriodo = (consulta.data ?? []).filter((a) => a.data >= de && a.data <= ate);
+  const cancelados = doPeriodo.filter((a) => a.status === "cancelado");
+  const lista = mostrarCancelados ? doPeriodo : doPeriodo.filter((a) => a.status !== "cancelado");
+  const dias = visao === "dia" ? [ref] : [...new Set(lista.map((a) => a.data))];
 
-  const agora = new Date().toISOString();
-  const confirmar = (a: AgendamentoAdmin) =>
-    atualizar.mutate({
-      id: a.id,
-      mensagem: "Sinal confirmado. Horário garantido para a cliente.",
-      avisar: notificarSinalConfirmado,
-      patch: {
-        status: "confirmado",
-        sinal_pago: true,
-        sinal_confirmado_em: agora,
-        expira_em: null,
-        motivo_cancelamento: null,
-        cancelado_em: null,
-      },
-    });
-  const concluir = (a: AgendamentoAdmin) =>
-    atualizar.mutate({
-      id: a.id,
-      mensagem: "Atendimento concluído.",
-      patch: { status: "concluido" },
-    });
-  const falta = (a: AgendamentoAdmin) =>
-    atualizar.mutate({
-      id: a.id,
-      mensagem: "Falta registrada. O sinal não é reembolsado.",
-      patch: { status: "cancelado", motivo_cancelamento: "falta", cancelado_em: agora },
+  const irPara = (novaData: string, novaVisao: VisaoAgenda = visao) =>
+    onMudar({
+      ...(novaData === hoje ? {} : { data: novaData }),
+      ...(novaVisao === "dia" ? {} : { visao: novaVisao }),
     });
 
-  const lista = (agenda.data ?? []).filter((a) => mostrarCancelados || a.status !== "cancelado");
-  const dias = [...new Set(lista.map((a) => a.data))];
-  const titulo =
-    visao === "hoje"
-      ? formatDataDia(ref)
-      : visao === "semana"
-        ? `${formatDataDia(de, "curta")} a ${formatDataDia(ate, "curta")}`
-        : new Intl.DateTimeFormat("pt-BR", {
-            month: "long",
-            year: "numeric",
-            timeZone: "UTC",
-          }).format(new Date(`${de}T12:00:00Z`));
-  const podeCredito =
-    !!cancelando && cancelando.sinal_pago && cancelando.credito_origem_id === null;
+  const navegacao = (
+    <div className="flex shrink-0 items-center gap-1">
+      <Button
+        variant="outline"
+        className="size-11 rounded-full p-0"
+        aria-label={visao === "dia" ? "Dia anterior" : "Período anterior"}
+        onClick={() => irPara(mover(visao, ref, -1))}
+      >
+        <ChevronLeft />
+      </Button>
+      <Button
+        variant="outline"
+        className="size-11 rounded-full p-0"
+        aria-label={visao === "dia" ? "Próximo dia" : "Próximo período"}
+        onClick={() => irPara(mover(visao, ref, 1))}
+      >
+        <ChevronRight />
+      </Button>
+      <EscolherData data={ref} onEscolher={(d) => irPara(d, "dia")} />
+    </div>
+  );
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <div
-          role="tablist"
-          aria-label="Visão da agenda"
-          className="inline-flex rounded-full border border-border bg-card p-1"
+    <>
+      <TituloDaAba titulo="Agenda">
+        <ToggleGroup
+          type="single"
+          value={visao}
+          onValueChange={(v) => v && irPara(ref, v as VisaoAgenda)}
+          aria-label="Como ver a agenda"
+          className="rounded-full border border-border bg-card p-1"
         >
-          {(["hoje", "semana", "mes"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={visao === v}
-              onClick={() => {
-                setVisao(v);
-                if (v === "hoje") setRef(hojeSP());
-              }}
-              className={cn(
-                "rounded-full px-4 py-1.5 text-sm font-medium",
-                visao === v
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-primary",
-              )}
+          {VISOES.map((v) => (
+            <ToggleGroupItem
+              key={v.id}
+              value={v.id}
+              className="h-9 rounded-full px-4 text-muted-foreground hover:text-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
             >
-              {v === "hoje" ? "Hoje" : v === "semana" ? "Semana" : "Mês"}
-            </button>
+              {v.rotulo}
+            </ToggleGroupItem>
           ))}
+        </ToggleGroup>
+      </TituloDaAba>
+
+      {visao === "dia" ? (
+        <FaixaDeDias
+          dias={montarFaixa(hoje, proximos.data ?? [], bloqueios)}
+          carregando={!proximos.data}
+          escolhido={ref}
+          onEscolher={(d) => irPara(d)}
+        />
+      ) : (
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <h2 className="min-w-0 text-3xl font-medium first-letter:uppercase text-primary">
+            {tituloDoPeriodo(visao, de, ate)}
+          </h2>
+          {navegacao}
         </div>
-        <div className="flex min-w-0 items-center justify-center gap-2">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Período anterior"
-            onClick={() => setRef((r) => mover(visao, r, -1))}
-          >
-            <ChevronLeft />
-          </Button>
-          <p className="min-w-0 truncate text-center font-display text-xl font-semibold first-letter:uppercase text-primary">
-            {titulo}
+      )}
+
+      {visao !== "dia" && consulta.isSuccess && lista.length === 0 && (
+        <Folha>
+          <p className="px-6 py-14 text-center text-muted-foreground">
+            Nenhum atendimento neste período.
           </p>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Próximo período"
-            onClick={() => setRef((r) => mover(visao, r, 1))}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="ver-cancelados"
-            checked={mostrarCancelados}
-            onCheckedChange={(v) => setMostrarCancelados(v === true)}
-          />
-          <Label htmlFor="ver-cancelados" className="text-sm font-normal">
-            Mostrar cancelados
-          </Label>
-        </div>
+        </Folha>
+      )}
+      {visao !== "dia" && !consulta.isSuccess && (
+        <Folha>
+          <EstadoDaConsulta erro={consulta.isError} onTentar={() => void consulta.refetch()} />
+        </Folha>
+      )}
+
+      <div className="flex flex-col gap-6">
+        {dias.map((dia) => {
+          const doDia = lista.filter((a) => a.data === dia);
+          const { nome, complemento } = nomearDia(dia, hoje);
+          return (
+            <Folha key={visao === "dia" ? "dia" : dia}>
+              <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-gold/60 px-4 py-4 sm:px-6 sm:py-5">
+                <h2
+                  className={cn(
+                    "font-medium leading-tight text-primary",
+                    visao === "dia" ? "text-3xl sm:text-4xl" : "text-2xl",
+                  )}
+                >
+                  {nome}
+                </h2>
+                {visao === "dia" && navegacao}
+                <div className="col-span-2 mt-1" aria-live={visao === "dia" ? "polite" : undefined}>
+                  <p className="text-foreground/85">{complemento}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {resumirAtendimentos(doDia.filter((a) => a.status !== "cancelado"))}
+                  </p>
+                </div>
+              </header>
+              {bloqueios
+                .filter((b) => b.data === dia)
+                .map((b) => (
+                  <p
+                    key={b.id}
+                    className="border-b border-border bg-secondary/60 px-4 py-3 text-sm text-primary sm:px-6"
+                  >
+                    {b.dia_inteiro
+                      ? "Dia bloqueado"
+                      : `Bloqueado das ${(b.hora_inicio ?? "").slice(0, 5)} às ${(b.hora_fim ?? "").slice(0, 5)}`}
+                    {b.motivo && `: ${b.motivo}`}
+                  </p>
+                ))}
+              {visao === "dia" && !consulta.isSuccess && (
+                <EstadoDaConsulta
+                  erro={consulta.isError}
+                  onTentar={() => void consulta.refetch()}
+                />
+              )}
+              {consulta.isSuccess && doDia.length === 0 && (
+                <p className="px-6 py-14 text-center text-muted-foreground">
+                  {TEXTO_DIA_VAZIO[diaVazio(dia, bloqueios)]}
+                </p>
+              )}
+              {doDia.length > 0 && (
+                <ol className="divide-y divide-border">
+                  {doDia.map((a) => (
+                    <LinhaDaAgenda key={a.id} a={a} agora={agora} acoes={acoes} />
+                  ))}
+                </ol>
+              )}
+            </Folha>
+          );
+        })}
       </div>
 
-      {agenda.isPending && <Carregando />}
-      {agenda.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Não foi possível carregar a agenda.{" "}
-          <button type="button" className="underline" onClick={() => void agenda.refetch()}>
-            Tentar novamente
-          </button>
-        </p>
+      {cancelados.length > 0 && (
+        <Button
+          variant="ghost"
+          className="mt-4 h-11 rounded-full px-5"
+          aria-pressed={mostrarCancelados}
+          onClick={() => setMostrarCancelados((v) => !v)}
+        >
+          {mostrarCancelados
+            ? "Esconder cancelados"
+            : `Mostrar ${cancelados.length} ${cancelados.length === 1 ? "cancelado" : "cancelados"}`}
+        </Button>
       )}
-      {agenda.isSuccess && lista.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-          Nenhum agendamento neste período.
-        </p>
-      )}
+    </>
+  );
+}
 
-      {dias.map((dia) => (
-        <section key={dia}>
-          {visao !== "hoje" && (
-            <h3 className="mb-2 text-xl font-semibold first-letter:uppercase text-primary">
-              {formatDataDia(dia)}
-            </h3>
+function Folha({ children }: { children: ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+      {children}
+    </section>
+  );
+}
+
+function EstadoDaConsulta({ erro, onTentar }: { erro: boolean; onTentar: () => void }) {
+  return erro ? (
+    <ErroAoCarregar texto="Não foi possível carregar a agenda." onTentar={onTentar} />
+  ) : (
+    <EsqueletoDaLista />
+  );
+}
+
+/** Hoje, amanhã, depois de amanhã e os dias seguintes, com quantos horários cada um tem. */
+function FaixaDeDias({
+  dias,
+  carregando,
+  escolhido,
+  onEscolher,
+}: {
+  dias: readonly DiaDaFaixa[];
+  carregando: boolean;
+  escolhido: string;
+  onEscolher: (data: string) => void;
+}) {
+  const faixa = useRef<HTMLDivElement>(null);
+  // Mantém o dia escolhido à vista quando ele muda pelas setas ou pelo calendário.
+  useEffect(() => {
+    const el = faixa.current;
+    const item = el?.querySelector<HTMLElement>("[data-state=on]");
+    if (el && item) el.scrollLeft = item.offsetLeft - (el.clientWidth - item.offsetWidth) / 2;
+  }, [escolhido]);
+
+  return (
+    <ToggleGroup
+      ref={faixa}
+      type="single"
+      value={escolhido}
+      onValueChange={(v) => v && onEscolher(v)}
+      aria-label="Escolher o dia"
+      className="relative -mx-4 mb-4 justify-start gap-2 overflow-x-auto overscroll-x-contain px-4 pb-2 pt-1 motion-safe:scroll-smooth sm:-mx-6 sm:px-6"
+    >
+      {dias.map((d) => (
+        <ToggleGroupItem
+          key={d.data}
+          value={d.data}
+          className={cn(
+            "h-auto min-w-19 shrink-0 cursor-pointer flex-col gap-0.5 rounded-xl border border-border bg-card px-3 py-2.5 hover:border-gold hover:bg-card hover:text-primary focus-visible:ring-2 lg:flex-auto",
+            "data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
+            d.clientes === 0 && "text-muted-foreground",
           )}
-          <ul className="space-y-3">
-            {lista
-              .filter((a) => a.data === dia)
-              .map((a) => {
-                const expirado = a.status === "cancelado" && a.motivo_cancelamento === "expirado";
-                return (
-                  <li
-                    key={a.id}
-                    className={cn(
-                      "rounded-2xl border bg-card p-4",
-                      a.possuiAlerta ? "border-destructive/50" : "border-border",
-                      a.status === "cancelado" && "opacity-70",
-                    )}
-                  >
-                    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
-                      <div className="text-center">
-                        <p className="font-display text-2xl font-semibold tabular-nums text-primary">
-                          {formatHora(a.inicio)}
-                        </p>
-                        <p className="text-xs tabular-nums text-muted-foreground">
-                          até {formatHora(a.fim)}
-                        </p>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="min-w-0 truncate font-semibold text-primary">
-                            {a.cliente?.nome || "Cliente sem nome"}
-                          </p>
-                          <StatusBadge agendamento={a} />
-                          {a.possuiAlerta && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground">
-                              <AlertTriangle className="h-3 w-3" /> Atenção na Anamnese
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-sm text-foreground/85">
-                          {a.servico_nome} · {ROTULO_TIPO[a.tipo as TipoAtendimento]}
-                          {a.cor_fio ? ` · ${ROTULO_COR[a.cor_fio as CorFio]}` : ""}
-                          {a.mimo_incluso ? ` · Mimo: ${a.mimo_incluso}` : ""}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          Total {formatBRL(Number(a.preco_total))} · sinal{" "}
-                          {formatBRL(Number(a.valor_sinal))}{" "}
-                          {a.credito_origem_id
-                            ? "(crédito)"
-                            : a.sinal_pago
-                              ? "(pago)"
-                              : "(aguardando)"}{" "}
-                          · receber no dia{" "}
-                          {formatBRL(
-                            restanteNoEstudio(Number(a.preco_total), Number(a.valor_sinal)),
-                          )}
-                        </p>
-                        {a.status === "pendente" && a.expira_em && (
-                          <p className="text-xs text-gold-deep">
-                            Reserva expira às {formatHora(a.expira_em)} se o sinal não for
-                            confirmado.
-                          </p>
-                        )}
-                        {a.credito_disponivel && a.credito_expira_em && (
-                          <p className="text-xs text-gold-deep">
-                            Cliente com crédito do sinal até{" "}
-                            {formatData(a.credito_expira_em, "curta")}.
-                          </p>
-                        )}
-                        {a.observacao_cliente && (
-                          <p className="mt-1 text-sm italic text-muted-foreground">
-                            “{a.observacao_cliente}”
-                          </p>
-                        )}
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {a.status === "pendente" && (
-                            <Button
-                              size="sm"
-                              className="rounded-full"
-                              disabled={atualizar.isPending}
-                              onClick={() => confirmar(a)}
-                            >
-                              Confirmar
-                            </Button>
-                          )}
-                          {expirado && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="rounded-full"
-                              disabled={atualizar.isPending}
-                              onClick={() => confirmar(a)}
-                            >
-                              Recebi o sinal: reativar e confirmar
-                            </Button>
-                          )}
-                          {a.status === "confirmado" && (
-                            <>
-                              <Button
-                                size="sm"
-                                className="rounded-full"
-                                disabled={atualizar.isPending}
-                                onClick={() => concluir(a)}
-                              >
-                                Concluir
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="rounded-full"
-                                disabled={atualizar.isPending}
-                                onClick={() => falta(a)}
-                              >
-                                Registrar falta
-                              </Button>
-                            </>
-                          )}
-                          {(a.status === "pendente" || a.status === "confirmado") && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="rounded-full text-destructive hover:text-destructive"
-                              onClick={() => {
-                                setGerarCredito(true);
-                                setCancelando(a);
-                              }}
-                            >
-                              Cancelar
-                            </Button>
-                          )}
-                          <MenuWhatsApp
-                            agendamento={a}
-                            temManutencao={servicos.data?.has(a.servico_id) ?? false}
-                          />
-                          <Button asChild size="sm" variant="ghost" className="rounded-full">
-                            <Link to="/admin" search={{ aba: "clientes", cliente: a.cliente_id }}>
-                              Ficha da cliente
-                            </Link>
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-          </ul>
-        </section>
+        >
+          <span className="whitespace-nowrap text-sm font-medium">{d.rotulo}</span>
+          <span className="font-display text-3xl font-semibold leading-none">{d.dia}</span>
+          <span className="whitespace-nowrap text-xs font-normal">
+            {carregando ? "…" : d.situacao}
+          </span>
+        </ToggleGroupItem>
       ))}
+    </ToggleGroup>
+  );
+}
 
-      <AlertDialog open={cancelando !== null} onOpenChange={(o) => !o && setCancelando(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="font-display text-2xl">
-              Cancelar este agendamento?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              O horário volta a ficar disponível no site. O registro continua no histórico da
-              cliente.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {podeCredito && cancelando && (
-            <div className="flex items-start gap-3 rounded-xl bg-secondary p-3">
-              <Checkbox
-                id="gerar-credito"
-                checked={gerarCredito}
-                onCheckedChange={(v) => setGerarCredito(v === true)}
-                className="mt-0.5"
-              />
-              <Label htmlFor="gerar-credito" className="text-sm font-normal leading-relaxed">
-                Manter o sinal de {formatBRL(Number(cancelando.valor_sinal))} como crédito para a
-                cliente remarcar uma vez em até 30 dias.
-              </Label>
-            </div>
+function EscolherData({ data, onEscolher }: { data: string; onEscolher: (data: string) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const dia = new Date(`${data}T12:00:00`);
+  return (
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="size-11 rounded-full p-0" aria-label="Escolher data">
+          <CalendarDays />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="w-fit max-w-[calc(100%-2rem)]" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle className="font-display text-3xl font-medium tracking-normal text-primary">
+            Escolher data
+          </DialogTitle>
+        </DialogHeader>
+        <Calendar
+          mode="single"
+          locale={ptBR}
+          selected={dia}
+          defaultMonth={dia}
+          onSelect={(d) => {
+            if (!d) return;
+            onEscolher(format(d, "yyyy-MM-dd"));
+            setAberto(false);
+          }}
+          className="p-0 [--cell-size:2.6rem]"
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Uma linha da agenda: a hora à esquerda da margem dourada, o atendimento à direita. */
+function LinhaDaAgenda({
+  a,
+  agora,
+  acoes,
+}: {
+  a: AgendamentoAdmin;
+  agora: Date;
+  acoes: AcoesAgenda;
+}) {
+  const total = Number(a.preco_total);
+  const sinal = Number(a.valor_sinal);
+  const situacaoDoSinal = a.credito_origem_id
+    ? "pago com crédito"
+    : a.sinal_pago
+      ? "pago"
+      : "não confirmado";
+  return (
+    <li
+      className={cn(
+        "relative grid grid-cols-[4.75rem_minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)]",
+        a.status === "cancelado" && "bg-muted/60",
+      )}
+    >
+      <p className="py-5 pl-4 pr-2 sm:pl-6">
+        <span className="block font-display text-2xl font-semibold leading-none lining-nums tabular-nums text-primary sm:text-3xl">
+          {formatHora(a.inicio)}
+        </span>
+        <span className="mt-1 block text-xs tabular-nums text-muted-foreground sm:text-sm">
+          até {formatHora(a.fim)}
+        </span>
+      </p>
+      <div className="min-w-0 border-l border-gold/50 py-5 pl-4 pr-4 sm:pl-6 sm:pr-6 lg:flex lg:items-center lg:justify-between lg:gap-8">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:pr-9">
+            <h3 className="min-w-0 font-sans text-lg font-semibold leading-snug text-primary">
+              {nomeDaCliente(a)}
+            </h3>
+            <StatusBadge agendamento={a} />
+            <AlertaFicha a={a} />
+          </div>
+          <p className="mt-1 leading-relaxed text-foreground/85">{descreverAtendimento(a)}</p>
+          {a.status !== "cancelado" && (
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              <strong className="font-semibold text-primary">
+                {formatBRL(restanteNoEstudio(total, sinal))} no dia
+              </strong>
+              , de um total de {formatBRL(total)}. Sinal de {formatBRL(sinal)} {situacaoDoSinal}.
+            </p>
           )}
-          <AlertDialogFooter>
-            <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!cancelando) return;
-                const credito = podeCredito && gerarCredito;
-                atualizar.mutate({
-                  id: cancelando.id,
-                  mensagem: "Agendamento cancelado.",
-                  avisar: notificarCancelamento,
-                  patch: {
-                    status: "cancelado",
-                    motivo_cancelamento: "estudio",
-                    cancelado_em: new Date().toISOString(),
-                    credito_disponivel: credito,
-                    credito_expira_em: credito
-                      ? new Date(Date.now() + 30 * 86_400_000).toISOString()
-                      : null,
-                  },
-                });
-                setCancelando(null);
-              }}
-            >
-              Cancelar agendamento
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+          {a.status === "pendente" && a.expira_em && (
+            <p className="mt-1 text-sm text-gold-deep">
+              A reserva vence às {formatHora(a.expira_em)} se o sinal não for confirmado.
+            </p>
+          )}
+          {a.credito_disponivel && a.credito_expira_em && (
+            <p className="mt-1 text-sm text-gold-deep">
+              Cliente com crédito do sinal até {formatData(a.credito_expira_em, "curta")}.
+            </p>
+          )}
+          <ObservacaoCliente a={a} />
+        </div>
+        <BotoesDoAtendimento
+          agendamento={a}
+          acoes={acoes}
+          agora={agora}
+          className="mt-4 shrink-0 lg:mt-0"
+          classNameMais="max-sm:absolute max-sm:right-2 max-sm:top-2.5"
+        />
+      </div>
+    </li>
   );
 }

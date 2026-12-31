@@ -13,29 +13,43 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
+import { SeloMonograma } from "@/components/Monograma";
+import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { loadSession } from "@/integrations/auth/session";
 import { lovable } from "@/integrations/lovable-client";
 
+function TelaDeAviso({
+  titulo,
+  texto,
+  children,
+}: {
+  titulo: string;
+  texto: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-16 text-center">
+      <SeloMonograma className="w-24" />
+      <h1 className="mt-6 text-balance text-4xl font-medium leading-tight text-primary sm:text-5xl">
+        {titulo}
+      </h1>
+      <p className="mt-3 max-w-md text-balance leading-relaxed text-muted-foreground">{texto}</p>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">{children}</div>
+    </main>
+  );
+}
+
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          A página que você procura não existe ou foi movida.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Voltar ao início
-          </Link>
-        </div>
-      </div>
-    </div>
+    <TelaDeAviso
+      titulo="Página não encontrada"
+      texto="O endereço pode ter mudado ou ter sido digitado errado."
+    >
+      <Button asChild size="lg" className="rounded-full">
+        <Link to="/">Ir para o início</Link>
+      </Button>
+    </TelaDeAviso>
   );
 }
 
@@ -47,33 +61,24 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Esta página não carregou
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Algo deu errado do nosso lado. Tente novamente ou volte ao início.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Tentar novamente
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Voltar ao início
-          </a>
-        </div>
-      </div>
-    </div>
+    <TelaDeAviso
+      titulo="Esta página não carregou"
+      texto="Algo deu errado do nosso lado. Tente novamente ou volte ao início."
+    >
+      <Button
+        size="lg"
+        className="rounded-full"
+        onClick={() => {
+          void router.invalidate();
+          reset();
+        }}
+      >
+        Tentar novamente
+      </Button>
+      <Button asChild size="lg" variant="outline" className="rounded-full border-gold">
+        <a href="/">Ir para o início</a>
+      </Button>
+    </TelaDeAviso>
   );
 }
 
@@ -84,10 +89,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Ruthe Cristina — Lash Design | Anápolis – GO" },
       { name: "description", content: "Extensão de cílios e Lash Lifting em Anápolis – GO. Veja os serviços e agende seu horário online com a Ruthe Cristina." },
       { name: "author", content: "Ruthe Cristina — Lash Design" },
+      { name: "theme-color", content: "#FAF6F0" },
+      { name: "apple-mobile-web-app-title", content: "Ruthe Cristina" },
       { property: "og:title", content: "Ruthe Cristina — Lash Design" },
       { property: "og:description", content: "Extensão de cílios e Lash Lifting em Anápolis – GO. Agende seu horário online." },
       { property: "og:type", content: "website" },
@@ -99,6 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

@@ -8,8 +8,10 @@ import { toast } from "sonner";
 
 import { CartaoAcesso } from "@/components/AcessoRestrito";
 import { AnamneseForm } from "@/components/AnamneseForm";
+import { SeloMonograma } from "@/components/Monograma";
 import { PageShell } from "@/components/PageShell";
 import { FotoServico } from "@/components/ServicoCard";
+import { SoCliente } from "@/components/SoCliente";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,14 +33,15 @@ import {
   calcularSinal,
   type CorFio,
   ehDiaDeAtendimento,
+  FIOS_DA_COR,
   formatBRL,
   formatData,
   formatDataDia,
   formatDuracao,
   formatHora,
   gerarHorarios,
-  type Horario,
   hojeSP,
+  type Horario,
   JANELA_AGENDA_DIAS,
   MAX_PENDENTES,
   paraInstante,
@@ -58,10 +61,11 @@ import {
   ocupadosQuery,
   perfilQuery,
 } from "@/lib/cliente-queries";
+import { textoDoErro } from "@/lib/erros";
 import { notificarNovoAgendamento } from "@/lib/notificacoes.functions";
 import { lerPolitica } from "@/lib/politica";
 import { catalogoQuery, temManutencao } from "@/lib/queries";
-import { CRITERIOS_MANUTENCAO } from "@/lib/studio";
+import { CRITERIOS_MANUTENCAO, imagemDoLink } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
 interface BuscaAgendar {
@@ -98,7 +102,7 @@ export const Route = createFileRoute("/agendar")({
     return out;
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogoQuery),
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { title: "Agendar horário | Ruthe Cristina — Lash Design" },
       {
@@ -112,10 +116,11 @@ export const Route = createFileRoute("/agendar")({
         content: "Agendamento online de extensão de cílios e Lash Lifting.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
+      ...(loaderData ? imagemDoLink(loaderData.origem) : []),
     ],
   }),
-  component: Agendar,
+  component: PaginaAgendar,
 });
 
 const ETAPAS = ["Serviço", "Data e horário", "Sua conta", "Anamnese", "Confirmação"] as const;
@@ -125,6 +130,37 @@ const TURNOS = [
   { nome: "Tarde", de: "12:00", ate: "18:00" },
   { nome: "Noite", de: "18:00", ate: "24:00" },
 ] as const;
+
+function PaginaAgendar() {
+  return (
+    <SoCliente admin={<ContaDoEstudio />}>
+      <Agendar />
+    </SoCliente>
+  );
+}
+
+/** No lugar do agendamento quando quem abre a página é a Ruthe. */
+function ContaDoEstudio() {
+  return (
+    <PageShell fab={false}>
+      <div className="mx-auto max-w-lg px-4 py-14 text-center sm:py-20">
+        <SeloMonograma className="mx-auto w-20" />
+        <h1 className="mt-5 text-4xl font-medium leading-tight text-primary">
+          Esta página é das clientes
+        </h1>
+        <p className="mt-3 leading-relaxed text-foreground/85">
+          Você está na conta do estúdio, que não faz agendamentos. Os horários marcados ficam no
+          painel.
+        </p>
+        <Button asChild size="lg" className="mt-7 rounded-full">
+          <Link to="/admin" search={{ aba: "agenda" }}>
+            Abrir a agenda
+          </Link>
+        </Button>
+      </div>
+    </PageShell>
+  );
+}
 
 function Agendar() {
   const { data: catalogo } = useSuspenseQuery(catalogoQuery);
@@ -242,7 +278,7 @@ function Agendar() {
       await navigate({ to: "/agendamento/$id", params: { id } });
     },
     onError: async (e) => {
-      toast.error(e.message);
+      toast.error(textoDoErro(e));
       await queryClient.invalidateQueries({ queryKey: ["ocupados"] });
     },
   });
@@ -293,7 +329,7 @@ function Agendar() {
   const urlRetorno = router.buildLocation({ to: "/agendar", search: { ...busca, passo: 3 } }).href;
 
   return (
-    <PageShell>
+    <PageShell fab={false}>
       <div className="border-b border-border">
         <div className="mx-auto max-w-6xl px-4 pb-7 pt-10 sm:px-6">
           <h1 className="text-4xl font-medium text-primary sm:text-5xl">
@@ -571,7 +607,7 @@ function Agendar() {
                   {etapa === 2 && (
                     <p className="text-sm leading-relaxed text-muted-foreground">
                       {ROTULO_TIPO[tipo]}
-                      {cor ? `, fios na cor ${ROTULO_COR[cor].toLowerCase()}` : ""}
+                      {cor ? `, ${FIOS_DA_COR[cor]}` : ""}
                       {data && (
                         <span className="mt-2 block font-medium text-primary first-letter:uppercase">
                           {formatDataDia(data)}
@@ -692,6 +728,9 @@ function Agendar() {
                     telefone: perfil.data?.telefone || "",
                   }}
                   textoBotao="Salvar ficha e continuar"
+                  // A confirmação entra no lugar da ficha, que é bem maior: sem isto a cliente
+                  // ficaria olhando para o rodapé.
+                  onSalvo={() => window.scrollTo({ top: 0, behavior: "instant" })}
                 />
               </div>
             )}
@@ -1003,8 +1042,7 @@ function Resumo(p: {
       <p className="font-display text-3xl font-semibold text-primary">{p.servico}</p>
       <p className="mt-1 text-sm text-muted-foreground">
         {ROTULO_TIPO[p.tipo]}
-        {p.cor ? `, fios na cor ${ROTULO_COR[p.cor].toLowerCase()}` : ""}. Tempo reservado:{" "}
-        {formatDuracao(p.duracao)}
+        {p.cor ? `, ${FIOS_DA_COR[p.cor]}` : ""}. Tempo reservado: {formatDuracao(p.duracao)}
       </p>
       <p className="mt-3 font-medium text-primary first-letter:uppercase">
         {formatDataDia(p.data)} às {p.hora}

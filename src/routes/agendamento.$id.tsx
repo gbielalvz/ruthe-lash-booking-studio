@@ -12,12 +12,12 @@ import { Button } from "@/components/ui/button";
 import { lovable } from "@/integrations/lovable-client";
 import {
   type CorFio,
+  FIOS_DA_COR,
   formatBRL,
   formatData,
   formatHora,
   mensagemComprovante,
   restanteNoEstudio,
-  ROTULO_COR,
   ROTULO_TIPO,
   type TipoAtendimento,
 } from "@/lib/agenda";
@@ -147,7 +147,8 @@ function PaginaAgendamento() {
   }
 
   return (
-    <PageShell>
+    // Com o sinal pendente a página já tem o botão do comprovante, e o flutuante cobria os valores.
+    <PageShell fab={!pendente}>
       <div className="mx-auto max-w-2xl space-y-6 px-4 py-10 sm:px-6">
         <header className="text-center">
           {a.status === "confirmado" || a.status === "concluido" ? (
@@ -184,7 +185,7 @@ function PaginaAgendamento() {
               </h2>
               <p className="text-sm text-muted-foreground">
                 {ROTULO_TIPO[a.tipo as TipoAtendimento]}
-                {a.cor_fio ? `, fios na cor ${ROTULO_COR[a.cor_fio as CorFio].toLowerCase()}` : ""}
+                {a.cor_fio ? `, ${FIOS_DA_COR[a.cor_fio as CorFio]}` : ""}
               </p>
             </div>
             <StatusBadge

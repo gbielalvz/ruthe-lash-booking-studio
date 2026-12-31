@@ -1,7 +1,5 @@
 // Envio e gravação das notificações. Só roda no servidor.
 // Nada aqui pode derrubar um agendamento: quem chama trata a falha como aviso perdido, não como erro.
-import { getRequest } from "@tanstack/react-start/server";
-
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -20,13 +18,6 @@ import { comNotificacoes } from "./notificacoes-db";
 export type AgendamentoRow = Tables<"agendamentos">;
 
 const banco = () => comNotificacoes(supabaseAdmin);
-
-/** Endereço do site que recebeu o pedido, usado nos links do Telegram. */
-export function origemDoSite(request: Request = getRequest()): string {
-  const url = new URL(request.url);
-  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  return local ? url.origin : `https://${url.host}`;
-}
 
 // ---------------------------------------------------------------------------
 // Estúdio: administradoras e preferências de alerta

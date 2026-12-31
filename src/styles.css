@@ -153,6 +153,21 @@
     /* Sem isto a Cormorant usa algarismos antigos, em que o 1 parece um I. */
     font-variant-numeric: lining-nums;
     -webkit-font-smoothing: antialiased;
+    /* Com o iPhone deitado, nada fica atrás do recorte da câmera. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+
+  /* Tocar rápido nas setas da agenda não dá zoom na página. */
+  a,
+  button,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* No painel, o cabeçalho e a barra de baixo não cobrem o que está em foco. */
+  html:has([data-painel]) {
+    scroll-padding-block: 7.5rem 6rem;
   }
 
   h1,
