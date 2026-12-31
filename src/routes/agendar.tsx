@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { ptBR } from "react-day-picker/locale";
 import { Gift, Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";

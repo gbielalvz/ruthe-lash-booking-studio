@@ -92,14 +92,14 @@ export function PainelShell({
       <main
         id="conteudo"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-7 outline-none sm:px-6 md:pb-16 md:pt-10"
+        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(7rem+var(--selo-lovable))] pt-7 outline-none sm:px-6 md:pb-16 md:pt-10"
       >
         {children}
       </main>
 
       <nav
         aria-label="Seções do painel"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[max(env(safe-area-inset-bottom),var(--selo-lovable))] md:hidden"
       >
         <ul className="grid grid-cols-4">
           {ABAS.slice(0, NA_BARRA).map((a) => (

@@ -165,9 +165,20 @@
     touch-action: manipulation;
   }
 
+  /*
+   * No plano grátis, a Lovable fixa o selo dela no canto de baixo do site publicado, por cima de
+   * tudo. Enquanto ele está na tela, o botão do WhatsApp e a barra do painel sobem esta altura.
+   */
+  html {
+    --selo-lovable: 0px;
+  }
+  html:has(#lovable-badge:not(.closing)) {
+    --selo-lovable: 2.5rem;
+  }
+
   /* No painel, o cabeçalho e a barra de baixo não cobrem o que está em foco. */
   html:has([data-painel]) {
-    scroll-padding-block: 7.5rem 6rem;
+    scroll-padding-block: 7.5rem calc(6rem + var(--selo-lovable));
   }
 
   h1,
