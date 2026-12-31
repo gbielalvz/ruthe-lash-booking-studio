@@ -1,33 +1,9 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+# Estúdio Ruthe Cristina: site de agendamento
 
-## What Lovable manages
-
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `get_connector_setup_url` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+- **Where it runs.** Cloudflare Workers (`cloudflare.config.ts`, `cf` CLI) + the owner's own Supabase project. This version does not use Lovable. The `main` branch still syncs to the old Lovable site: never merge this branch into it without the owner's say-so.
+- **Database.** Every change is a new file in `supabase/migrations/`, already applied to the project with the same version number.
+- **Secrets.** `SUPABASE_SECRET_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID` live in Cloudflare (`cf workers secrets update`) and, for local tests, in `.dev.vars` (git-ignored). `.env` holds public values only.
+- **"Confirm email" must stay on in Supabase Auth.** Why: admin invites are matched by e-mail, so an unconfirmed address could claim one.
 
 ## Project rules
 
@@ -35,9 +11,9 @@ use the editor.
 - Clients never write `agendamentos` directly; they go through the RPCs. Admin edits use RLS (`has_role(..., 'admin')`). Why: prices, deposit and credit must not be client-controlled.
 - Unpaid bookings expire lazily: `expirar_pendentes()` runs before listings and bookings, and availability ignores expired rows. Why: no scheduled job needed.
 - All times are America/Sao_Paulo (fixed UTC-03:00). Why: the studio operates in one timezone.
-- Public catalogue data is read through `getCatalogo` (server function); private data through the browser Cloud client with `enabled: !!session`. Why: SSR for the public pages, RLS for the rest.
-- Admin-uploaded photos go to the private `catalogo` bucket and are served by `/api/public/foto/*`. Why: public buckets are blocked in this workspace.
-- Scheduled notifications run through `POST /api/public/cron/notificacoes`, which only answers requests carrying `LOVABLE_CRON_SECRET`. Why: Lovable's scheduler only calls routes under `/api/public/`, so the secret is what protects it.
+- Public catalogue data is read through `getCatalogo` (server function); private data through the browser Supabase client with `enabled: !!session`. Why: SSR for the public pages, RLS for the rest.
+- Admin-uploaded photos go to the private `catalogo` bucket and are served by `/api/public/foto/*`. Why: the bucket stays private and only photo folders are reachable. Photos are shrunk and re-encoded in the browser, which drops the location the phone stores in them.
+- Scheduled notifications run in the `scheduled` handler of `src/server.ts`, every 30 minutes (`triggers` in `cloudflare.config.ts`, in UTC). Why: no public address to protect. Links use the `SITE_URL` binding.
 - Roles live in `user_roles`, never on `profiles`. Why: prevents privilege escalation.
-- Admin access for a person without an account is granted through `convites_admin` (lower-case email, single use), applied in the sign-in hook in `src/integrations/auth/auth.server.ts`. Why: the database token carries no email, and a used invite must not restore a revoked role.
+- Admin access for a person without an account is granted through `convites_admin` (lower-case email, single use), applied by the trigger `private.preparar_acesso` on `auth.users`, which also creates the profile, only for confirmed e-mails. Why: a used invite must not restore a revoked role.
 - Admin accounts never see booking: links go through `SoCliente`, `/agendar` only points them to the panel and `/minha-conta` redirects there. The panel keeps `Confirmar` (deposits to check) apart from `Agenda` (bookings by day). Why: Ruthe confirms and looks up bookings on her phone, she does not make them.

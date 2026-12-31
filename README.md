@@ -22,23 +22,16 @@ Sinal de 25% para confirmar o horário (taxa para cobrir faltas e desistências)
 - O valor do sinal é descontado do total no dia do atendimento (a cliente paga os 75% restantes no estúdio).
 - Se cancelar ou reagendar com mais de 24h de antecedência, o sinal não é estornado, mas pode ser usado como crédito para remarcar 1 única vez (em até 30 dias). Com menos de 24h ou falta, o sinal não é reembolsado.
 
-This project was built with [Lovable](https://lovable.dev).
+## Como rodar
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/e660c696-6a6e-4bb3-a589-add116f0a278).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Precisa de Node.js 22.19 ou mais novo e do [Bun](https://bun.sh) para instalar.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+cp .dev.vars.example .dev.vars   # preencha a chave secreta do Supabase
+bun run dev
 ```
+
+Conferir: `bun run test`, `bun run typecheck`, `bun run lint`, `bun run build`.
+
+Publicar na Cloudflare: `bun run deploy`. Os segredos entram uma vez com `npx cf workers secrets update SUPABASE_SECRET_KEY --worker ruthe-cristina`.

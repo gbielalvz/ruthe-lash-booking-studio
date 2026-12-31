@@ -1,7 +1,5 @@
 import { Link } from "@tanstack/react-router";
 
-import markAsset from "@/assets/ruthe_cristina_mark.png.asset.json";
-
 /** Monograma e nome no cabeçalho do site e do painel. */
 export function Marca({
   to,
@@ -15,7 +13,7 @@ export function Marca({
   return (
     <Link to={to} className="flex min-w-0 items-center gap-2 sm:gap-3" aria-label={rotulo}>
       <img
-        src={markAsset.url}
+        src="/fotos/ruthe_cristina_mark.png"
         alt=""
         width={40}
         height={40}

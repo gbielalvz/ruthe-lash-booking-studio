@@ -54,7 +54,7 @@ export function BotoesAcesso({
   return (
     <div className={className}>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        O próximo passo abre o ambiente seguro de autenticação. Use seu e-mail ou sua conta Google.
+        É rápido: seu e-mail, uma senha e pronto. Depois você volta para esta página.
       </p>
       <div className="mt-5 grid gap-3">
         {principal === "entrar" ? [entrar, criar] : [criar, entrar]}

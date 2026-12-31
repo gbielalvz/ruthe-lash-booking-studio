@@ -152,18 +152,41 @@ export function dadosDoAtendimento(a: AgendamentoAdmin): DadosAtendimento {
   };
 }
 
+/**
+ * Diminui a foto e a regrava em JPEG no próprio aparelho. A página fica leve e a localização que o
+ * celular guarda dentro da foto não é publicada.
+ */
+async function prepararFoto(arquivo: File): Promise<Blob> {
+  const LADO_MAXIMO = 1600;
+  let imagem: ImageBitmap;
+  try {
+    imagem = await createImageBitmap(arquivo);
+  } catch {
+    throw new Error("Não foi possível abrir esta foto. Envie em JPG ou PNG.");
+  }
+  const escala = Math.min(1, LADO_MAXIMO / Math.max(imagem.width, imagem.height));
+  const tela = document.createElement("canvas");
+  tela.width = Math.round(imagem.width * escala);
+  tela.height = Math.round(imagem.height * escala);
+  const pincel = tela.getContext("2d");
+  if (!pincel) throw new Error("Não foi possível preparar esta foto neste aparelho.");
+  // Imagens com fundo transparente ficam sobre branco: o JPEG não guarda transparência.
+  pincel.fillStyle = "#fff";
+  pincel.fillRect(0, 0, tela.width, tela.height);
+  pincel.drawImage(imagem, 0, 0, tela.width, tela.height);
+  imagem.close();
+  const foto = await new Promise<Blob | null>((ok) => tela.toBlob(ok, "image/jpeg", 0.85));
+  if (!foto) throw new Error("Não foi possível preparar esta foto neste aparelho.");
+  return foto;
+}
+
 /** Envia uma foto para o armazenamento e devolve o endereço público servido pelo site. */
 export async function enviarFoto(pasta: "servicos" | "galeria", arquivo: File): Promise<string> {
-  if (!arquivo.type.startsWith("image/")) throw new Error("Envie um arquivo de imagem.");
-  if (arquivo.size > 8 * 1024 * 1024) throw new Error("A imagem deve ter no máximo 8 MB.");
-  const ext =
-    ({ "image/png": "png", "image/webp": "webp", "image/avif": "avif" } as Record<string, string>)[
-      arquivo.type
-    ] ?? "jpg";
-  const caminho = `${pasta}/${crypto.randomUUID()}.${ext}`;
+  const foto = await prepararFoto(arquivo);
+  const caminho = `${pasta}/${crypto.randomUUID()}.jpg`;
   const { error } = await supabase.storage
     .from("catalogo")
-    .upload(caminho, arquivo, { contentType: arquivo.type, cacheControl: "31536000" });
+    .upload(caminho, foto, { contentType: "image/jpeg", cacheControl: "31536000" });
   if (error) throw new Error(error.message);
   return `/api/public/foto/${caminho}`;
 }

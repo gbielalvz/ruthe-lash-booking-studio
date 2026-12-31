@@ -15,9 +15,8 @@ import { Route as AgendarRouteImport } from './routes/agendar'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as TrocarSenhaRouteImport } from './routes/trocar-senha'
 import { Route as AgendamentoIdRouteImport } from './routes/agendamento.$id'
-import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
-import { Route as ApiPublicCronNotificacoesRouteImport } from './routes/api/public/cron/notificacoes'
 import { Route as ApiPublicFotoSplatRouteImport } from './routes/api/public/foto.$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -50,22 +49,16 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
   path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrocarSenhaRoute = TrocarSenhaRouteImport.update({
+  id: '/trocar-senha',
+  path: '/trocar-senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AgendamentoIdRoute = AgendamentoIdRouteImport.update({
   id: '/agendamento/$id',
   path: '/agendamento/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicCronNotificacoesRoute =
-  ApiPublicCronNotificacoesRouteImport.update({
-    id: '/api/public/cron/notificacoes',
-    path: '/api/public/cron/notificacoes',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicFotoSplatRoute = ApiPublicFotoSplatRouteImport.update({
   id: '/api/public/foto/$',
   path: '/api/public/foto/$',
@@ -79,9 +72,8 @@ export interface FileRoutesByFullPath {
   '/entrar': typeof EntrarRoute
   '/minha-conta': typeof MinhaContaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/trocar-senha': typeof TrocarSenhaRoute
   '/agendamento/$id': typeof AgendamentoIdRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/public/cron/notificacoes': typeof ApiPublicCronNotificacoesRoute
   '/api/public/foto/$': typeof ApiPublicFotoSplatRoute
 }
 export interface FileRoutesByTo {
@@ -91,9 +83,8 @@ export interface FileRoutesByTo {
   '/entrar': typeof EntrarRoute
   '/minha-conta': typeof MinhaContaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/trocar-senha': typeof TrocarSenhaRoute
   '/agendamento/$id': typeof AgendamentoIdRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/public/cron/notificacoes': typeof ApiPublicCronNotificacoesRoute
   '/api/public/foto/$': typeof ApiPublicFotoSplatRoute
 }
 export interface FileRoutesById {
@@ -104,9 +95,8 @@ export interface FileRoutesById {
   '/entrar': typeof EntrarRoute
   '/minha-conta': typeof MinhaContaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/trocar-senha': typeof TrocarSenhaRoute
   '/agendamento/$id': typeof AgendamentoIdRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/public/cron/notificacoes': typeof ApiPublicCronNotificacoesRoute
   '/api/public/foto/$': typeof ApiPublicFotoSplatRoute
 }
 export interface FileRouteTypes {
@@ -118,9 +108,8 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/minha-conta'
     | '/privacidade'
+    | '/trocar-senha'
     | '/agendamento/$id'
-    | '/api/auth/$'
-    | '/api/public/cron/notificacoes'
     | '/api/public/foto/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -130,9 +119,8 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/minha-conta'
     | '/privacidade'
+    | '/trocar-senha'
     | '/agendamento/$id'
-    | '/api/auth/$'
-    | '/api/public/cron/notificacoes'
     | '/api/public/foto/$'
   id:
     | '__root__'
@@ -142,9 +130,8 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/minha-conta'
     | '/privacidade'
+    | '/trocar-senha'
     | '/agendamento/$id'
-    | '/api/auth/$'
-    | '/api/public/cron/notificacoes'
     | '/api/public/foto/$'
   fileRoutesById: FileRoutesById
 }
@@ -155,9 +142,8 @@ export interface RootRouteChildren {
   EntrarRoute: typeof EntrarRoute
   MinhaContaRoute: typeof MinhaContaRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  TrocarSenhaRoute: typeof TrocarSenhaRoute
   AgendamentoIdRoute: typeof AgendamentoIdRoute
-  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
-  ApiPublicCronNotificacoesRoute: typeof ApiPublicCronNotificacoesRoute
   ApiPublicFotoSplatRoute: typeof ApiPublicFotoSplatRoute
 }
 
@@ -205,25 +191,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacidadeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trocar-senha': {
+      id: '/trocar-senha'
+      path: '/trocar-senha'
+      fullPath: '/trocar-senha'
+      preLoaderRoute: typeof TrocarSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/agendamento/$id': {
       id: '/agendamento/$id'
       path: '/agendamento/$id'
       fullPath: '/agendamento/$id'
       preLoaderRoute: typeof AgendamentoIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/cron/notificacoes': {
-      id: '/api/public/cron/notificacoes'
-      path: '/api/public/cron/notificacoes'
-      fullPath: '/api/public/cron/notificacoes'
-      preLoaderRoute: typeof ApiPublicCronNotificacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/foto/$': {
@@ -243,9 +222,8 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarRoute: EntrarRoute,
   MinhaContaRoute: MinhaContaRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  TrocarSenhaRoute: TrocarSenhaRoute,
   AgendamentoIdRoute: AgendamentoIdRoute,
-  ApiAuthSplatRoute: ApiAuthSplatRoute,
-  ApiPublicCronNotificacoesRoute: ApiPublicCronNotificacoesRoute,
   ApiPublicFotoSplatRoute: ApiPublicFotoSplatRoute,
 }
 export const routeTree = rootRouteImport

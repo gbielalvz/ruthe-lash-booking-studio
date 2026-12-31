@@ -17,8 +17,6 @@ export const STUDIO = {
     encodeURIComponent("Studio Pétalas, Galeria Colorado, Chácaras Colorado, Anápolis - GO"),
 } as const;
 
-export const LOCALE_AUTH = "pt-BR";
-
 export function linkWhatsApp(mensagem?: string): string {
   const base = `https://wa.me/${STUDIO.whatsappNumero}`;
   return mensagem ? `${base}?text=${encodeURIComponent(mensagem)}` : base;

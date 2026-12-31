@@ -1,24 +1,29 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useRouter } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 
-import { BotoesAcesso } from "@/components/AcessoRestrito";
+import { Carregando } from "@/components/AcessoRestrito";
+import { FormularioAcesso } from "@/components/FormularioAcesso";
 import { SeloMonograma } from "@/components/Monograma";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { useIsAdmin } from "@/hooks/use-admin";
+import { caminhoSeguro } from "@/lib/acesso";
 import { STUDIO } from "@/lib/studio";
 
 interface BuscaEntrar {
+  modo?: "criar";
+  voltar?: string;
   error?: string;
-  error_description?: string;
 }
 
 export const Route = createFileRoute("/entrar")({
   validateSearch: (search: Record<string, unknown>): BuscaEntrar => {
     const out: BuscaEntrar = {};
+    if (search["modo"] === "criar") out.modo = "criar";
+    const voltar = caminhoSeguro(search["voltar"]);
+    if (voltar) out.voltar = voltar;
     const e = search["error"];
     if (typeof e === "string" && e) out.error = e.slice(0, 100);
-    const d = search["error_description"];
-    if (typeof d === "string" && d) out.error_description = d.slice(0, 300);
     return out;
   },
   head: () => ({
@@ -45,8 +50,23 @@ const BENEFICIOS = [
 ] as const;
 
 function Entrar() {
-  const { error, error_description } = Route.useSearch();
-  const { session, isAdmin } = useIsAdmin();
+  const { error, modo, voltar: pedido } = Route.useSearch();
+  // O roteador também entrega aqui o que `validateSearch` descartou, então o destino é conferido de novo.
+  const voltar = caminhoSeguro(pedido);
+  const { hash } = useLocation();
+  const router = useRouter();
+  const { session, isAdmin, carregando } = useIsAdmin();
+  // O link do e-mail que venceu volta com o erro depois do "#".
+  const linkVencido = new URLSearchParams(hash).get("error_code") === "otp_expired";
+  const falhou = !!error || linkVencido;
+
+  // Quem acabou de entrar (pela senha, pelo código, pelo link ou pelo Google) segue para onde ia.
+  // A exceção é quem digitou o código de recuperação: vai primeiro escolher a senha nova.
+  const conectada = !!session;
+  const recuperando = useRef(false);
+  useEffect(() => {
+    if (conectada && voltar && !recuperando.current) router.history.replace(voltar);
+  }, [conectada, voltar, router]);
 
   return (
     <PageShell>
@@ -54,23 +74,9 @@ function Entrar() {
         <div className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <Marca />
           <section className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
-            {error && (
-              <div
-                role="alert"
-                className="mb-7 rounded-xl border border-destructive/40 bg-background p-4 text-sm leading-relaxed text-destructive"
-              >
-                <p className="font-semibold">
-                  {error === "access_denied"
-                    ? "O acesso a esta conta não foi permitido."
-                    : "Não foi possível concluir o login."}
-                </p>
-                {error_description && <p className="mt-1">{error_description}</p>}
-                {!session && (
-                  <p className="mt-1 text-muted-foreground">Tente novamente pelo botão abaixo.</p>
-                )}
-              </div>
-            )}
-            {session ? (
+            {carregando || (conectada && voltar) ? (
+              <Carregando />
+            ) : session ? (
               <>
                 <h1 className="text-4xl font-medium leading-tight text-primary sm:text-5xl">
                   Você já está conectada
@@ -96,22 +102,26 @@ function Entrar() {
                 </div>
               </>
             ) : (
-              <>
-                <h1 className="text-4xl font-medium leading-tight text-primary sm:text-5xl">
-                  Entre na sua conta
-                </h1>
-                <p className="mt-3 leading-relaxed text-foreground/85">
-                  Primeira vez aqui? Crie sua conta em poucos minutos. Enviamos um código para
-                  confirmar o e-mail.
-                </p>
-                <BotoesAcesso
-                  callbackURL="/minha-conta"
-                  className="mt-6"
-                  {...(error ? { rotuloEntrar: "Tentar novamente" } : {})}
-                >
-                  Esqueceu a senha? A opção de recuperar aparece na tela seguinte.
-                </BotoesAcesso>
-              </>
+              <FormularioAcesso
+                key={modo ?? "entrar"}
+                inicial={modo ?? "entrar"}
+                voltar={voltar ?? "/minha-conta"}
+                aoRecuperar={() => {
+                  recuperando.current = true;
+                }}
+                aviso={
+                  falhou && (
+                    <p
+                      role="alert"
+                      className="mt-5 rounded-xl border border-destructive/40 bg-background p-4 text-sm leading-relaxed text-destructive"
+                    >
+                      {linkVencido
+                        ? "Este link venceu ou já foi usado. Entre com a sua senha ou peça outro e-mail."
+                        : "Não foi possível concluir o login. Tente de novo."}
+                    </p>
+                  )
+                }
+              />
             )}
           </section>
         </div>

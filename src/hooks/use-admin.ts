@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { lovable } from "@/integrations/lovable-client";
+import { useSessao } from "@/hooks/use-sessao";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Só molda a tela; quem protege os dados são as regras do banco. */
 export function useIsAdmin() {
-  const { data: session, isPending } = lovable.auth.useSession();
+  const { data: session, isPending } = useSessao();
   const userId = session?.user.id;
   const query = useQuery({
     queryKey: ["is-admin", userId],

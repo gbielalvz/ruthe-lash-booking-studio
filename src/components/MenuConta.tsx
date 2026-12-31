@@ -1,7 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { Globe, LayoutDashboard, UserRound } from "lucide-react";
 
-import { GerenciarContaButton, SairButton } from "@/components/AuthButtons";
+import { TrocarSenhaButton, SairButton } from "@/components/AuthButtons";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useIsAdmin } from "@/hooks/use-admin";
@@ -43,7 +43,7 @@ export function MenuConta() {
               <atalho.Icone /> {atalho.rotulo}
             </Link>
           </Button>
-          <GerenciarContaButton className="h-10 justify-start text-sm" />
+          <TrocarSenhaButton className="h-10 justify-start text-sm" />
           <SairButton className="h-10 justify-start text-sm" />
         </div>
       </PopoverContent>

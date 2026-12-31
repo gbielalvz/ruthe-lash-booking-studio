@@ -53,7 +53,6 @@ vi.mock("@tanstack/react-start/server", () => ({
 }));
 
 const { rodarNotificacoesProgramadas } = await import("@/lib/notificacoes-cron.server");
-const { Route } = await import("@/routes/api/public/cron/notificacoes");
 const { processarCancelamento, processarNovoAgendamento } =
   await import("@/lib/notificacoes.server");
 const { origemDoSite } = await import("@/lib/origem.server");
@@ -168,33 +167,6 @@ describe("sem repetição", () => {
   });
 });
 
-describe("endereço chamado pelo agendador", () => {
-  const { POST } = (
-    Route.options as unknown as {
-      server: { handlers: { POST: (c: { request: Request }) => Promise<Response> } };
-    }
-  ).server.handlers;
-  const chamar = async (authorization?: string) => {
-    const request = new Request(`${ORIGEM}/api/public/cron/notificacoes`, {
-      method: "POST",
-      headers: authorization ? { authorization } : {},
-    });
-    return (await POST({ request })).status;
-  };
-
-  it("só aceita quem tem o segredo", async () => {
-    vi.stubEnv("LOVABLE_CRON_SECRET", "segredo-de-teste");
-    expect(await chamar()).toBe(401);
-    expect(await chamar("Bearer outro")).toBe(401);
-    expect(await chamar("Bearer segredo-de-teste")).toBe(200);
-  });
-
-  it("fica fechado enquanto o segredo não existe", async () => {
-    vi.stubEnv("LOVABLE_CRON_SECRET", "");
-    expect(await chamar("Bearer ")).toBe(500);
-  });
-});
-
 describe("resumo diário", () => {
   const manha = () => agendamento({ inicio: sp("2027-01-06T09:00:00").toISOString() });
 
@@ -304,13 +276,13 @@ describe("acontecimentos na hora", () => {
 describe("endereço usado nos links do Telegram", () => {
   const agenda = new Request("https://endereco-da-agenda.exemplo/api/public/cron/notificacoes");
 
-  it("vale o endereço público informado pela Lovable", () => {
-    vi.stubEnv("LOVABLE_SITE_URL", "https://publico.exemplo/");
+  it("vale o endereço público definido na configuração", () => {
+    vi.stubEnv("SITE_URL", "https://publico.exemplo/");
     expect(origemDoSite(agenda)).toBe("https://publico.exemplo");
   });
 
   it("sem ele, usa o endereço que recebeu o pedido", () => {
-    vi.stubEnv("LOVABLE_SITE_URL", undefined);
+    vi.stubEnv("SITE_URL", undefined);
     expect(origemDoSite(agenda)).toBe("https://endereco-da-agenda.exemplo");
     expect(origemDoSite(new Request("http://localhost:3000/admin"))).toBe("http://localhost:3000");
   });

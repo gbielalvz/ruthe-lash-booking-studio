@@ -109,8 +109,15 @@
   --gold-deep: oklch(0.52 0.08 65);
   --gold-soft: oklch(0.9 0.045 80);
   --success: oklch(0.5 0.1 150);
-  --gradient-gold: linear-gradient(135deg, oklch(0.86 0.06 82), oklch(0.72 0.08 70) 55%, oklch(0.8 0.07 78));
-  --gradient-silk: radial-gradient(120% 90% at 85% 0%, oklch(0.93 0.035 78) 0%, transparent 55%), linear-gradient(180deg, oklch(0.985 0.006 80), oklch(0.96 0.014 78));
+  --gradient-gold: linear-gradient(
+    135deg,
+    oklch(0.86 0.06 82),
+    oklch(0.72 0.08 70) 55%,
+    oklch(0.8 0.07 78)
+  );
+  --gradient-silk:
+    radial-gradient(120% 90% at 85% 0%, oklch(0.93 0.035 78) 0%, transparent 55%),
+    linear-gradient(180deg, oklch(0.985 0.006 80), oklch(0.96 0.014 78));
   --shadow-soft: 0 18px 40px -24px color-mix(in oklab, var(--primary) 35%, transparent);
   --chart-1: oklch(0.72 0.08 70);
   --chart-2: oklch(0.29 0.05 45);
@@ -165,20 +172,9 @@
     touch-action: manipulation;
   }
 
-  /*
-   * No plano grátis, a Lovable fixa o selo dela no canto de baixo do site publicado, por cima de
-   * tudo. Enquanto ele está na tela, o botão do WhatsApp e a barra do painel sobem esta altura.
-   */
-  html {
-    --selo-lovable: 0px;
-  }
-  html:has(#lovable-badge:not(.closing)) {
-    --selo-lovable: 2.5rem;
-  }
-
   /* No painel, o cabeçalho e a barra de baixo não cobrem o que está em foco. */
   html:has([data-painel]) {
-    scroll-padding-block: 7.5rem calc(6rem + var(--selo-lovable));
+    scroll-padding-block: 7.5rem 6rem;
   }
 
   h1,

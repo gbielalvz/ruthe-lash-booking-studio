@@ -1,4 +1,3 @@
-import markAsset from "@/assets/ruthe_cristina_mark.png.asset.json";
 import { cn } from "@/lib/utils";
 
 /** Selo redondo com o monograma. O respiro interno evita que os cílios do "R" encostem na borda. */
@@ -10,7 +9,11 @@ export function SeloMonograma({ className, alt = "" }: { className?: string; alt
         className,
       )}
     >
-      <img src={markAsset.url} alt={alt} className="h-[62%] w-[62%] object-contain" />
+      <img
+        src="/fotos/ruthe_cristina_mark.png"
+        alt={alt}
+        className="h-[62%] w-[62%] object-contain"
+      />
     </div>
   );
 }

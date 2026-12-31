@@ -27,7 +27,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { lovable } from "@/integrations/lovable-client";
+import { useSessao } from "@/hooks/use-sessao";
 import { supabase } from "@/integrations/supabase/client";
 import {
   calcularSinal,
@@ -168,7 +168,7 @@ function Agendar() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: session, isPending: sessaoPendente } = lovable.auth.useSession();
+  const { data: session, isPending: sessaoPendente } = useSessao();
   const userId = session?.user.id;
 
   const servico = catalogo.servicos.find((s) => s.id === busca.servico) ?? null;

@@ -28,7 +28,7 @@ export function AlertasTelegram() {
     onSuccess: (r) => {
       if (r === "enviado") toast.success("Alerta enviado. Confira o Telegram.");
       else if (r === "sem_configuracao")
-        toast.error("Falta preencher os dados do bot do Telegram na Lovable.");
+        toast.error("Falta preencher os dados do bot do Telegram na Cloudflare.");
       else
         toast.error(
           "O Telegram recusou a mensagem. Confira o token e o Chat ID, e se o bot foi iniciado no celular.",
@@ -92,7 +92,7 @@ function Conteudo({
     <>
       {(!dados.configurado || !dados.disponivel) && (
         <div className="mt-4 rounded-xl bg-secondary p-4 text-sm leading-relaxed text-foreground">
-          <p className="font-semibold text-primary">Falta terminar a configuração na Lovable</p>
+          <p className="font-semibold text-primary">Falta terminar a configuração do Telegram</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {!dados.disponivel && <li>Criar as tabelas de notificações no banco de dados.</li>}
             {!dados.configurado && <li>Preencher o token do bot e o Chat ID do Telegram.</li>}

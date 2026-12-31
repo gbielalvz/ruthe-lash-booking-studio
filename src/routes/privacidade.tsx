@@ -103,14 +103,14 @@ function Privacidade() {
         <Secao titulo="Serviços de terceiros">
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
-              Login: a entrada e o cadastro acontecem em uma página de autenticação hospedada pela
-              Lovable, que guarda seu e-mail e senha (ou o vínculo com sua conta Google) e mantém
-              cookies para você continuar conectada. Se você entrar com Google, o Google informa seu
-              nome, e-mail e foto de perfil.
+              Login, banco de dados e fotos: ficam no Supabase, em servidores nos Estados Unidos.
+              Ele guarda seu e-mail, a senha embaralhada (ninguém consegue lê-la) e as informações
+              desta página. Se você entrar com Google, o Google informa seu nome, e-mail e foto de
+              perfil.
             </li>
             <li>
-              Banco de dados e fotos: ficam armazenados na infraestrutura Lovable Cloud usada por
-              este site.
+              Hospedagem: o site funciona na Cloudflare, que recebe o endereço IP do seu navegador
+              para entregar as páginas e proteger o site contra ataques.
             </li>
             <li>
               Telegram: quando você marca, cancela ou deixa vencer um horário, a Ruthe recebe um
@@ -129,37 +129,11 @@ function Privacidade() {
           </ul>
         </Secao>
 
-        <Secao titulo="Estatísticas de visita e cookies">
+        <Secao titulo="Cookies e estatísticas">
           <p>
-            Usamos as estatísticas de visita da Lovable. Elas não usam cookies, não guardam nada no
-            seu aparelho, não mantêm endereços IP e não identificam você. A Lovable coleta esses
-            dados para nós.{" "}
-            <a
-              href="https://lovable.dev/privacy"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4"
-            >
-              A política de privacidade da Lovable
-            </a>{" "}
-            explica como ela trata essas informações.
-          </p>
-          <p className="mt-3">
-            São registrados: as páginas visitadas, de onde a visita veio, país, navegador, sistema
-            operacional e tipo de aparelho, o tempo de permanência, a velocidade de carregamento,
-            erros e os cliques em botões e links. Os dados detalhados ficam guardados por 90 dias e
-            os resumos diários por um ano.
-          </p>
-          <p className="mt-3">
-            Registramos cliques de todas as visitantes, a menos que o seu navegador envie um sinal
-            de Global Privacy Control. Contamos estatísticas básicas de visita para todas as
-            visitantes: páginas visitadas, tempo na página, velocidade e erros. Isso não usa cookies
-            e não identifica você.
-          </p>
-          <p className="mt-3">
-            Nossa hospedagem define um único cookie estritamente necessário. Ele garante que todas
-            as páginas que você abre venham da mesma versão do site. Não contém informações sobre
-            você e expira em até 7 dias.
+            O site não usa cookies de propaganda nem estatísticas de visita. Quando você entra na
+            sua conta, o navegador guarda a sua sessão neste aparelho para você continuar conectada.
+            Ela é apagada quando você toca em Sair.
           </p>
         </Secao>
 

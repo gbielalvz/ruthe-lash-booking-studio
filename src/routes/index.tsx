@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Instagram, MapPin, MessageCircle } from "lucide-react";
 
 import fotoRuthe from "@/assets/ruthe-cristina.jpg";
-import fotoVolume from "@/assets/volume_brasileiro.jpg.asset.json";
+
 import { GaleriaLeque } from "@/components/GaleriaLeque";
 import { SeloMonograma } from "@/components/Monograma";
 import { PageShell, SectionTitle } from "@/components/PageShell";
@@ -126,7 +126,7 @@ function Home() {
         <div className="relative mx-auto w-full max-w-72 md:max-w-88">
           <div className="entrada-arco rounded-t-full border border-gold/60 bg-card p-2">
             <img
-              src={fotoVolume.url}
+              src="/fotos/volume_brasileiro.jpg"
               alt="Olho castanho com extensão de cílios Volume Brasileiro"
               width={440}
               height={482}

@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Gift } from "lucide-react";
 
-import markAsset from "@/assets/ruthe_cristina_mark.png.asset.json";
 import { SoCliente } from "@/components/SoCliente";
 import { Button } from "@/components/ui/button";
 import { formatBRL, formatDuracao } from "@/lib/agenda";
@@ -30,7 +29,12 @@ export function FotoServico({
     <div
       className={`flex h-full w-full items-center justify-center bg-gold-soft/45 ${className ?? ""}`}
     >
-      <img src={markAsset.url} alt="" className="h-[58%] w-[58%] object-contain" loading="lazy" />
+      <img
+        src="/fotos/ruthe_cristina_mark.png"
+        alt=""
+        className="h-[58%] w-[58%] object-contain"
+        loading="lazy"
+      />
     </div>
   );
 }

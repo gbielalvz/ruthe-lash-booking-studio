@@ -8,16 +8,13 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
 import { SeloMonograma } from "@/components/Monograma";
+import { SessaoProvider } from "@/components/SessaoProvider";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
-import { loadSession } from "@/integrations/auth/session";
-import { lovable } from "@/integrations/lovable-client";
 
 function TelaDeAviso({
   titulo,
@@ -56,9 +53,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <TelaDeAviso
@@ -91,12 +85,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Ruthe Cristina — Lash Design | Anápolis – GO" },
-      { name: "description", content: "Extensão de cílios e Lash Lifting em Anápolis – GO. Veja os serviços e agende seu horário online com a Ruthe Cristina." },
+      {
+        name: "description",
+        content:
+          "Extensão de cílios e Lash Lifting em Anápolis – GO. Veja os serviços e agende seu horário online com a Ruthe Cristina.",
+      },
       { name: "author", content: "Ruthe Cristina — Lash Design" },
       { name: "theme-color", content: "#FAF6F0" },
       { name: "apple-mobile-web-app-title", content: "Ruthe Cristina" },
       { property: "og:title", content: "Ruthe Cristina — Lash Design" },
-      { property: "og:description", content: "Extensão de cílios e Lash Lifting em Anápolis – GO. Agende seu horário online." },
+      {
+        property: "og:description",
+        content: "Extensão de cílios e Lash Lifting em Anápolis – GO. Agende seu horário online.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -116,7 +117,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
   }),
   headers: () => ({ "Cache-Control": "private, no-store" }),
-  beforeLoad: async () => ({ session: await loadSession() }),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -138,15 +138,15 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient, session } = Route.useRouteContext();
+  const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AuthSessionProvider client={lovable.auth} session={session}>
+      <SessaoProvider>
         <Outlet />
         <Toaster position="top-center" richColors />
-      </AuthSessionProvider>
+      </SessaoProvider>
     </QueryClientProvider>
   );
 }

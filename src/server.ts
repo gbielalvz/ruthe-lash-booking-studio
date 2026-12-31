@@ -61,4 +61,16 @@ export default {
       });
     }
   },
+
+  /** Avisos programados. Os horários ficam em `triggers`, no cloudflare.config.ts. */
+  async scheduled() {
+    const { enderecoFixo } = await import("./lib/origem.server");
+    const { rodarNotificacoesProgramadas } = await import("./lib/notificacoes-cron.server");
+    const origem = enderecoFixo();
+    if (!origem) throw new Error("Falta SITE_URL no cloudflare.config.ts.");
+    const resultado = await rodarNotificacoesProgramadas(origem);
+    // Só contagens por tipo, sem dados pessoais.
+    console.log("Avisos programados", JSON.stringify(resultado));
+    if (!resultado.ok) throw new Error("A rotina de avisos terminou com falhas.");
+  },
 };

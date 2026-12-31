@@ -9,7 +9,7 @@ import { OrientacoesPre } from "@/components/GuiaCliente";
 import { PageShell } from "@/components/PageShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { lovable } from "@/integrations/lovable-client";
+import { useSessao } from "@/hooks/use-sessao";
 import {
   type CorFio,
   FIOS_DA_COR,
@@ -61,7 +61,7 @@ function useAgora(ativo: boolean) {
 function PaginaAgendamento() {
   const { id } = Route.useParams();
   const { data: catalogo } = useSuspenseQuery(catalogoQuery);
-  const { data: session, isPending } = lovable.auth.useSession();
+  const { data: session, isPending } = useSessao();
   const userId = session?.user.id;
   const consulta = useQuery({
     ...agendamentoQuery(id, userId),

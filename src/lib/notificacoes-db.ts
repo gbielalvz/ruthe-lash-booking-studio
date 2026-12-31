@@ -1,4 +1,4 @@
-// Tipos das tabelas de notificações enquanto `types.ts` (gerado pela Lovable) não as conhece.
+// Tipos das tabelas de notificações enquanto `types.ts` (gerado) não as conhece.
 // Depois que a migração rodar e os tipos forem regenerados, isto continua compatível.
 import type { SupabaseClient } from "@supabase/supabase-js";
 

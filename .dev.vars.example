@@ -1,0 +1,4 @@
+# Copie para .dev.vars e preencha. O .dev.vars nunca vai para o git.
+SUPABASE_SECRET_KEY=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_ADMIN_CHAT_ID=

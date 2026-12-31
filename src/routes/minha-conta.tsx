@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { Carregando, PedirLogin } from "@/components/AcessoRestrito";
 import { AnamneseForm, lerDados, lerRespostas, PERGUNTAS } from "@/components/AnamneseForm";
-import { GerenciarContaButton, SairButton } from "@/components/AuthButtons";
+import { TrocarSenhaButton, SairButton } from "@/components/AuthButtons";
 import { CuidadosPos, OrientacoesPre } from "@/components/GuiaCliente";
 import { PageShell } from "@/components/PageShell";
 import { PreferenciasNotificacao } from "@/components/PreferenciasNotificacao";
@@ -156,7 +156,7 @@ function MinhaConta() {
                 <CalendarPlus /> Novo agendamento
               </Link>
             </Button>
-            <GerenciarContaButton />
+            <TrocarSenhaButton />
             <SairButton />
           </div>
         </div>
