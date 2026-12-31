@@ -44,6 +44,14 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+/** A cópia de teste não disputa com o site oficial nos resultados de busca. */
+function foraDoGoogle(response: Response): Response {
+  if (process.env["COPIA_DE_TESTE"] !== "sim") return response;
+  const copia = new Response(response.body, response);
+  copia.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return copia;
+}
+
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
@@ -52,7 +60,7 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return foraDoGoogle(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

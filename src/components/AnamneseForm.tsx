@@ -17,11 +17,31 @@ import { cn } from "@/lib/utils";
 export const PERGUNTAS = [
   { chave: "rimel", texto: "Está usando rímel?", alerta: false, detalhe: null },
   { chave: "gestante", texto: "É gestante?", alerta: true, detalhe: "De quantas semanas?" },
-  { chave: "procedimento_recente", texto: "Fez algum procedimento recente nos olhos?", alerta: true, detalhe: "Qual e quando?" },
-  { chave: "alergias", texto: "Possui alergias a esmaltes, cosméticos ou cianoacrilato?", alerta: true, detalhe: "Quais?" },
+  {
+    chave: "procedimento_recente",
+    texto: "Fez algum procedimento recente nos olhos?",
+    alerta: true,
+    detalhe: "Qual e quando?",
+  },
+  {
+    chave: "alergias",
+    texto: "Possui alergias a esmaltes, cosméticos ou cianoacrilato?",
+    alerta: true,
+    detalhe: "Quais?",
+  },
   { chave: "tireoide", texto: "Possui problemas de tireoide?", alerta: false, detalhe: "Qual?" },
-  { chave: "problema_ocular", texto: "Possui glaucoma, blefarite ou algum problema ocular?", alerta: true, detalhe: "Qual?" },
-  { chave: "oncologico", texto: "Está em tratamento oncológico?", alerta: true, detalhe: "Descreva, se quiser." },
+  {
+    chave: "problema_ocular",
+    texto: "Possui glaucoma, blefarite ou algum problema ocular?",
+    alerta: true,
+    detalhe: "Qual?",
+  },
+  {
+    chave: "oncologico",
+    texto: "Está em tratamento oncológico?",
+    alerta: true,
+    detalhe: "Descreva, se quiser.",
+  },
   { chave: "dorme_de_lado", texto: "Dorme de lado?", alerta: false, detalhe: "Qual lado?" },
 ] as const;
 
@@ -30,7 +50,9 @@ export interface Resposta {
   resposta: boolean;
   detalhe: string;
 }
-export type RespostasSaude = Partial<Record<ChavePergunta, Resposta>> & { outras_informacoes?: string };
+export type RespostasSaude = Partial<Record<ChavePergunta, Resposta>> & {
+  outras_informacoes?: string;
+};
 
 export interface DadosPessoais {
   nome: string;
@@ -51,7 +73,15 @@ export interface Ficha {
   assinado_em: string;
 }
 
-const DADOS_VAZIOS: DadosPessoais = { nome: "", nascimento: "", telefone: "", email: "", cpf: "", profissao: "", endereco: "" };
+const DADOS_VAZIOS: DadosPessoais = {
+  nome: "",
+  nascimento: "",
+  telefone: "",
+  email: "",
+  cpf: "",
+  profissao: "",
+  endereco: "",
+};
 
 export function lerDados(json: Json | undefined): DadosPessoais {
   const o = json && typeof json === "object" && !Array.isArray(json) ? json : {};
@@ -69,7 +99,10 @@ export function lerRespostas(json: Json | undefined): RespostasSaude {
   for (const p of PERGUNTAS) {
     const v = o[p.chave];
     if (v && typeof v === "object" && !Array.isArray(v)) {
-      out[p.chave] = { resposta: v["resposta"] === true, detalhe: typeof v["detalhe"] === "string" ? v["detalhe"] : "" };
+      out[p.chave] = {
+        resposta: v["resposta"] === true,
+        detalhe: typeof v["detalhe"] === "string" ? v["detalhe"] : "",
+      };
     }
   }
   const outras = o["outras_informacoes"];
@@ -102,14 +135,29 @@ interface Props {
   onSalvo?: () => void;
 }
 
-export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar ficha", onSalvo }: Props) {
+export function AnamneseForm({
+  userId,
+  inicial,
+  sugestao,
+  textoBotao = "Salvar ficha",
+  onSalvo,
+}: Props) {
   const queryClient = useQueryClient();
   const [dados, setDados] = useState<DadosPessoais>(() => {
     const base = lerDados(inicial?.dados_pessoais);
-    return { ...base, nome: base.nome || sugestao?.nome || "", email: base.email || sugestao?.email || "", telefone: base.telefone || sugestao?.telefone || "" };
+    return {
+      ...base,
+      nome: base.nome || sugestao?.nome || "",
+      email: base.email || sugestao?.email || "",
+      telefone: base.telefone || sugestao?.telefone || "",
+    };
   });
-  const [respostas, setRespostas] = useState<RespostasSaude>(() => lerRespostas(inicial?.respostas_saude));
-  const [autorizaProcedimento, setAutorizaProcedimento] = useState(inicial?.autoriza_procedimento ?? false);
+  const [respostas, setRespostas] = useState<RespostasSaude>(() =>
+    lerRespostas(inicial?.respostas_saude),
+  );
+  const [autorizaProcedimento, setAutorizaProcedimento] = useState(
+    inicial?.autoriza_procedimento ?? false,
+  );
   const [autorizaImagem, setAutorizaImagem] = useState(inicial?.autoriza_imagem ?? false);
   const [erros, setErros] = useState<Record<string, string>>({});
 
@@ -118,12 +166,20 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
       const d = dadosSchema.parse(dados);
       const perfil = await supabase
         .from("profiles")
-        .upsert({ user_id: userId, nome: d.nome, telefone: d.telefone, email: d.email }, { onConflict: "user_id" });
+        .upsert(
+          { user_id: userId, nome: d.nome, telefone: d.telefone, email: d.email },
+          { onConflict: "user_id" },
+        );
       if (perfil.error) throw perfil.error;
-      const saude: RespostasSaude = { outras_informacoes: (respostas.outras_informacoes ?? "").slice(0, 1000) };
+      const saude: RespostasSaude = {
+        outras_informacoes: (respostas.outras_informacoes ?? "").slice(0, 1000),
+      };
       for (const p of PERGUNTAS) {
         const r = respostas[p.chave];
-        saude[p.chave] = { resposta: r?.resposta === true, detalhe: r?.resposta ? (r.detalhe ?? "").slice(0, 300) : "" };
+        saude[p.chave] = {
+          resposta: r?.resposta === true,
+          detalhe: r?.resposta ? (r.detalhe ?? "").slice(0, 300) : "",
+        };
       }
       const ficha = await supabase.from("fichas_anamnese").upsert(
         {
@@ -160,7 +216,8 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
     for (const p of PERGUNTAS) {
       if (respostas[p.chave] === undefined) novos[p.chave] = "Responda Sim ou Não.";
     }
-    if (!autorizaProcedimento) novos["autoriza"] = "Esta declaração é obrigatória para realizar o procedimento.";
+    if (!autorizaProcedimento)
+      novos["autoriza"] = "Esta declaração é obrigatória para realizar o procedimento.";
     setErros(novos);
     if (Object.keys(novos).length > 0) {
       toast.error("Revise os campos destacados.");
@@ -175,7 +232,11 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
     salvar.mutate();
   }
 
-  const campo = (k: keyof DadosPessoais, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const campo = (
+    k: keyof DadosPessoais,
+    label: string,
+    extra: React.InputHTMLAttributes<HTMLInputElement> = {},
+  ) => (
     <div className="space-y-1.5">
       <Label htmlFor={`ficha-${k}`}>{label}</Label>
       <Input
@@ -201,9 +262,18 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
         <div className="grid gap-4 sm:grid-cols-2">
           {campo("nome", "Nome completo", { autoComplete: "name", maxLength: 120 })}
           {campo("nascimento", "Data de nascimento", { type: "date" })}
-          {campo("telefone", "Telefone / WhatsApp", { type: "tel", autoComplete: "tel", placeholder: "(62) 90000-0000", maxLength: 20 })}
+          {campo("telefone", "Telefone / WhatsApp", {
+            type: "tel",
+            autoComplete: "tel",
+            placeholder: "(62) 90000-0000",
+            maxLength: 20,
+          })}
           {campo("email", "E-mail", { type: "email", autoComplete: "email", maxLength: 255 })}
-          {campo("cpf", "CPF", { inputMode: "numeric", placeholder: "000.000.000-00", maxLength: 14 })}
+          {campo("cpf", "CPF", {
+            inputMode: "numeric",
+            placeholder: "000.000.000-00",
+            maxLength: 14,
+          })}
           {campo("profissao", "Profissão", { maxLength: 120 })}
         </div>
         {campo("endereco", "Endereço", { autoComplete: "street-address", maxLength: 255 })}
@@ -232,7 +302,10 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
                   className="flex gap-4"
                   value={r === undefined ? "" : r.resposta ? "sim" : "nao"}
                   onValueChange={(v) =>
-                    setRespostas((prev) => ({ ...prev, [p.chave]: { resposta: v === "sim", detalhe: prev[p.chave]?.detalhe ?? "" } }))
+                    setRespostas((prev) => ({
+                      ...prev,
+                      [p.chave]: { resposta: v === "sim", detalhe: prev[p.chave]?.detalhe ?? "" },
+                    }))
                   }
                 >
                   <div className="flex items-center gap-1.5">
@@ -252,7 +325,12 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
                   aria-label={p.detalhe}
                   maxLength={300}
                   value={r.detalhe}
-                  onChange={(e) => setRespostas((prev) => ({ ...prev, [p.chave]: { resposta: true, detalhe: e.target.value } }))}
+                  onChange={(e) =>
+                    setRespostas((prev) => ({
+                      ...prev,
+                      [p.chave]: { resposta: true, detalhe: e.target.value },
+                    }))
+                  }
                 />
               )}
               {erros[p.chave] && (
@@ -264,18 +342,24 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
           );
         })}
         <div className="space-y-1.5">
-          <Label htmlFor="ficha-outras">Existe alguma outra informação importante para a profissional?</Label>
+          <Label htmlFor="ficha-outras">
+            Existe alguma outra informação importante para a profissional?
+          </Label>
           <Textarea
             id="ficha-outras"
             maxLength={1000}
             value={respostas.outras_informacoes ?? ""}
-            onChange={(e) => setRespostas((prev) => ({ ...prev, outras_informacoes: e.target.value }))}
+            onChange={(e) =>
+              setRespostas((prev) => ({ ...prev, outras_informacoes: e.target.value }))
+            }
           />
         </div>
       </fieldset>
 
       <fieldset className="space-y-4">
-        <legend className="font-display text-2xl font-medium text-primary">Termos de ciência</legend>
+        <legend className="font-display text-2xl font-medium text-primary">
+          Termos de ciência
+        </legend>
         <div className="flex items-start gap-3">
           <Checkbox
             id="aut-proc"
@@ -286,8 +370,8 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
             className="mt-0.5"
           />
           <Label htmlFor="aut-proc" className="text-sm font-normal leading-relaxed">
-            <strong>Obrigatório.</strong> Declaro que as informações acima são verdadeiras, autorizo a realização do
-            procedimento e me comprometo a seguir os cuidados pós-procedimento.
+            <strong>Obrigatório.</strong> Declaro que as informações acima são verdadeiras, autorizo
+            a realização do procedimento e me comprometo a seguir os cuidados pós-procedimento.
           </Label>
         </div>
         {erros["autoriza"] && (
@@ -296,10 +380,16 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
           </p>
         )}
         <div className="flex items-start gap-3">
-          <Checkbox id="aut-img" checked={autorizaImagem} onCheckedChange={(v) => setAutorizaImagem(v === true)} className="mt-0.5" />
+          <Checkbox
+            id="aut-img"
+            checked={autorizaImagem}
+            onCheckedChange={(v) => setAutorizaImagem(v === true)}
+            className="mt-0.5"
+          />
           <Label htmlFor="aut-img" className="text-sm font-normal leading-relaxed">
-            <strong>Opcional.</strong> Autorizo o registro fotográfico do resultado e a divulgação profissional no
-            Instagram @ruthedesigner. Você pode agendar normalmente sem marcar esta opção.
+            <strong>Opcional.</strong> Autorizo o registro fotográfico do resultado e a divulgação
+            profissional no Instagram @ruthedesigner. Você pode agendar normalmente sem marcar esta
+            opção.
           </Label>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -307,7 +397,12 @@ export function AnamneseForm({ userId, inicial, sugestao, textoBotao = "Salvar f
         </p>
       </fieldset>
 
-      <Button type="submit" size="lg" className="w-full rounded-full sm:w-auto" disabled={salvar.isPending}>
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full rounded-full sm:w-auto"
+        disabled={salvar.isPending}
+      >
         {salvar.isPending ? "Salvando…" : textoBotao}
       </Button>
     </form>

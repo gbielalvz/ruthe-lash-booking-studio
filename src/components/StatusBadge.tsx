@@ -10,7 +10,13 @@ export function rotuloStatus(a: Pick<Agendamento, "status" | "motivo_cancelament
   return "Cancelado";
 }
 
-export function StatusBadge({ agendamento, className }: { agendamento: Pick<Agendamento, "status" | "motivo_cancelamento">; className?: string }) {
+export function StatusBadge({
+  agendamento,
+  className,
+}: {
+  agendamento: Pick<Agendamento, "status" | "motivo_cancelamento">;
+  className?: string;
+}) {
   const s = agendamento.status;
   return (
     <span

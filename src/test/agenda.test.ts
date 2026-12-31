@@ -33,7 +33,9 @@ describe("horário de atendimento", () => {
     expect(ehDiaDeAtendimento("2027-01-04")).toBe(false); // segunda
     expect(ehDiaDeAtendimento("2027-01-05")).toBe(true); // terça
     expect(ehDiaDeAtendimento("2027-01-09")).toBe(true); // sábado
-    expect(gerarHorarios({ data: "2027-01-04", duracaoMin: 120, ocupados: [], agora: CEDO })).toEqual([]);
+    expect(
+      gerarHorarios({ data: "2027-01-04", duracaoMin: 120, ocupados: [], agora: CEDO }),
+    ).toEqual([]);
   });
 
   it("começa às 08h e só oferece horários em que cabem a duração + 15 min até as 21h", () => {
@@ -52,9 +54,12 @@ describe("horário de atendimento", () => {
 
 describe("agendamentos sobrepostos", () => {
   // Atendimento das 10h às 12h, ocupando até 12h15 com o intervalo técnico.
-  const ocupados = [{ inicio: "2027-01-05T13:00:00.000Z", fim: "2027-01-05T15:15:00.000Z", com_intervalo: true }];
+  const ocupados = [
+    { inicio: "2027-01-05T13:00:00.000Z", fim: "2027-01-05T15:15:00.000Z", com_intervalo: true },
+  ];
   const livre = (hora: string, duracaoMin: number) =>
-    gerarHorarios({ data: TERCA, duracaoMin, ocupados, agora: CEDO }).find((h) => h.hora === hora)?.disponivel;
+    gerarHorarios({ data: TERCA, duracaoMin, ocupados, agora: CEDO }).find((h) => h.hora === hora)
+      ?.disponivel;
 
   it("bloqueia horários que se sobrepõem a outro atendimento", () => {
     expect(livre("10:00", 120)).toBe(false);
@@ -70,7 +75,9 @@ describe("agendamentos sobrepostos", () => {
   });
 
   it("bloqueios manuais fecham o período", () => {
-    const almoco = [{ inicio: "2027-01-05T15:00:00.000Z", fim: "2027-01-05T16:00:00.000Z", com_intervalo: false }];
+    const almoco = [
+      { inicio: "2027-01-05T15:00:00.000Z", fim: "2027-01-05T16:00:00.000Z", com_intervalo: false },
+    ];
     const h = gerarHorarios({ data: TERCA, duracaoMin: 30, ocupados: almoco, agora: CEDO });
     expect(h.find((x) => x.hora === "12:00")?.disponivel).toBe(false);
     expect(h.find((x) => x.hora === "11:30")?.disponivel).toBe(true);
@@ -98,10 +105,16 @@ describe("cancelamento e crédito do sinal", () => {
   });
 
   it("o crédito vale até 30 dias e só enquanto não foi usado", () => {
-    const base = { credito_disponivel: true, credito_usado_em: null, credito_expira_em: "2027-02-04T10:00:00-03:00" } as Agendamento;
+    const base = {
+      credito_disponivel: true,
+      credito_usado_em: null,
+      credito_expira_em: "2027-02-04T10:00:00-03:00",
+    } as Agendamento;
     const agora = new Date("2027-01-20T10:00:00-03:00");
     expect(creditoDisponivel([base], agora)).toBe(base);
-    expect(creditoDisponivel([{ ...base, credito_usado_em: "2027-01-10T10:00:00-03:00" }], agora)).toBeNull();
+    expect(
+      creditoDisponivel([{ ...base, credito_usado_em: "2027-01-10T10:00:00-03:00" }], agora),
+    ).toBeNull();
     expect(creditoDisponivel([base], new Date("2027-02-05T10:00:00-03:00"))).toBeNull();
   });
 });

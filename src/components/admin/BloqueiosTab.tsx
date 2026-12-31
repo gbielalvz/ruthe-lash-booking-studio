@@ -25,12 +25,17 @@ export function BloqueiosTab() {
   const bloqueios = useQuery(bloqueiosQuery(hoje));
 
   const invalidar = () =>
-    Promise.all([queryClient.invalidateQueries({ queryKey: ["admin-bloqueios"] }), queryClient.invalidateQueries({ queryKey: ["ocupados"] })]);
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin-bloqueios"] }),
+      queryClient.invalidateQueries({ queryKey: ["ocupados"] }),
+    ]);
 
   const criar = useMutation({
     mutationFn: async () => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data < hoje) throw new Error("Escolha uma data de hoje em diante.");
-      if (!diaInteiro && fim <= inicio) throw new Error("O horário final deve ser depois do inicial.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data < hoje)
+        throw new Error("Escolha uma data de hoje em diante.");
+      if (!diaInteiro && fim <= inicio)
+        throw new Error("O horário final deve ser depois do inicial.");
       const { error } = await supabase.from("bloqueios_agenda").insert({
         data,
         dia_inteiro: diaInteiro,
@@ -70,10 +75,19 @@ export function BloqueiosTab() {
         }}
       >
         <h2 className="text-2xl font-medium text-primary">Novo bloqueio</h2>
-        <p className="text-sm text-muted-foreground">Use para folgas, almoço ou dias de curso. Agendamentos já marcados não são alterados.</p>
+        <p className="text-sm text-muted-foreground">
+          Use para folgas, almoço ou dias de curso. Agendamentos já marcados não são alterados.
+        </p>
         <div className="space-y-1.5">
           <Label htmlFor="bloq-data">Data</Label>
-          <Input id="bloq-data" type="date" min={hoje} value={data} onChange={(e) => setData(e.target.value)} required />
+          <Input
+            id="bloq-data"
+            type="date"
+            min={hoje}
+            value={data}
+            onChange={(e) => setData(e.target.value)}
+            required
+          />
         </div>
         <div className="flex items-center gap-3">
           <Switch id="bloq-dia" checked={diaInteiro} onCheckedChange={setDiaInteiro} />
@@ -83,17 +97,35 @@ export function BloqueiosTab() {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="bloq-inicio">Das</Label>
-              <Input id="bloq-inicio" type="time" value={inicio} onChange={(e) => setInicio(e.target.value)} required />
+              <Input
+                id="bloq-inicio"
+                type="time"
+                value={inicio}
+                onChange={(e) => setInicio(e.target.value)}
+                required
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="bloq-fim">Até</Label>
-              <Input id="bloq-fim" type="time" value={fim} onChange={(e) => setFim(e.target.value)} required />
+              <Input
+                id="bloq-fim"
+                type="time"
+                value={fim}
+                onChange={(e) => setFim(e.target.value)}
+                required
+              />
             </div>
           </div>
         )}
         <div className="space-y-1.5">
           <Label htmlFor="bloq-motivo">Motivo (só você vê)</Label>
-          <Input id="bloq-motivo" maxLength={200} placeholder="Folga, almoço, curso…" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          <Input
+            id="bloq-motivo"
+            maxLength={200}
+            placeholder="Folga, almoço, curso…"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+          />
         </div>
         <Button type="submit" className="w-full rounded-full" disabled={criar.isPending}>
           {criar.isPending ? "Salvando…" : "Bloquear"}
@@ -103,17 +135,30 @@ export function BloqueiosTab() {
       <div>
         <h2 className="text-2xl font-medium text-primary">Bloqueios futuros</h2>
         {bloqueios.isPending && <Carregando />}
-        {bloqueios.isError && <p role="alert" className="mt-3 text-sm text-destructive">Não foi possível carregar os bloqueios.</p>}
+        {bloqueios.isError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            Não foi possível carregar os bloqueios.
+          </p>
+        )}
         {bloqueios.isSuccess && bloqueios.data.length === 0 && (
-          <p className="mt-3 rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Nenhum bloqueio cadastrado.</p>
+          <p className="mt-3 rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            Nenhum bloqueio cadastrado.
+          </p>
         )}
         <ul className="mt-3 space-y-2">
           {bloqueios.data?.map((b) => (
-            <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-4">
+            <li
+              key={b.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-4"
+            >
               <div className="min-w-0">
-                <p className="font-medium first-letter:uppercase text-primary">{formatDataDia(b.data)}</p>
+                <p className="font-medium first-letter:uppercase text-primary">
+                  {formatDataDia(b.data)}
+                </p>
                 <p className="truncate text-sm text-muted-foreground">
-                  {b.dia_inteiro ? "Dia inteiro" : `Das ${(b.hora_inicio ?? "").slice(0, 5)} às ${(b.hora_fim ?? "").slice(0, 5)}`}
+                  {b.dia_inteiro
+                    ? "Dia inteiro"
+                    : `Das ${(b.hora_inicio ?? "").slice(0, 5)} às ${(b.hora_fim ?? "").slice(0, 5)}`}
                   {b.motivo && `: ${b.motivo}`}
                 </p>
               </div>

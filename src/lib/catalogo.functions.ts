@@ -39,20 +39,19 @@ export interface Catalogo {
 // A chave Pix nunca passa por aqui; ela só sai por getDadosPixAgendamento, com sessão.
 export const getCatalogo = createServerFn({ method: "GET" }).handler(
   async (): Promise<Catalogo> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { criarClientePublico } = await import("@/integrations/supabase/client.server");
     const { origemDoSite } = await import("./origem.server");
+    // Com o acesso de visitante, a vitrine só alcança o que as regras do banco liberam.
+    const publico = criarClientePublico();
     const [servicos, galeria, config] = await Promise.all([
-      supabaseAdmin.from("servicos").select("*").eq("ativo", true).order("ordem").order("nome"),
-      supabaseAdmin
+      publico.from("servicos").select("*").eq("ativo", true).order("ordem").order("nome"),
+      publico
         .from("galeria")
         .select("id, titulo, categoria, imagem_url")
         .eq("ativo", true)
         .order("ordem")
         .order("created_at"),
-      supabaseAdmin
-        .from("configuracoes")
-        .select("percentual_sinal, prazo_pagamento_min")
-        .maybeSingle(),
+      publico.rpc("politica_sinal").maybeSingle(),
     ]);
     const falha = servicos.error ?? galeria.error ?? config.error;
     if (falha) console.error("Falha ao carregar o catálogo", falha);
