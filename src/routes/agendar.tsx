@@ -11,6 +11,7 @@ import { AnamneseForm } from "@/components/AnamneseForm";
 import { SeloMonograma } from "@/components/Monograma";
 import { PageShell } from "@/components/PageShell";
 import { FotoServico } from "@/components/ServicoCard";
+import { AgendamentoNoSiteNovo } from "@/components/SiteNovo";
 import { SoCliente } from "@/components/SoCliente";
 import {
   AlertDialog,
@@ -65,6 +66,7 @@ import { textoDoErro } from "@/lib/erros";
 import { notificarNovoAgendamento } from "@/lib/notificacoes.functions";
 import { lerPolitica } from "@/lib/politica";
 import { catalogoQuery, temManutencao } from "@/lib/queries";
+import { MARCACOES_NO_SITE_NOVO } from "@/lib/site-novo";
 import { CRITERIOS_MANUTENCAO, imagemDoLink } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
@@ -132,6 +134,8 @@ const TURNOS = [
 ] as const;
 
 function PaginaAgendar() {
+  const { servico } = Route.useSearch();
+  if (MARCACOES_NO_SITE_NOVO) return <AgendamentoNoSiteNovo servico={servico} />;
   return (
     <SoCliente admin={<ContaDoEstudio />}>
       <Agendar />

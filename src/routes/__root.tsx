@@ -14,10 +14,12 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
 import { SeloMonograma } from "@/components/Monograma";
+import { FaixaSiteNovo } from "@/components/SiteNovo";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { loadSession } from "@/integrations/auth/session";
 import { lovable } from "@/integrations/lovable-client";
+import { MARCACOES_NO_SITE_NOVO } from "@/lib/site-novo";
 
 function TelaDeAviso({
   titulo,
@@ -144,6 +146,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <AuthSessionProvider client={lovable.auth} session={session}>
+        {MARCACOES_NO_SITE_NOVO && <FaixaSiteNovo />}
         <Outlet />
         <Toaster position="top-center" richColors />
       </AuthSessionProvider>
